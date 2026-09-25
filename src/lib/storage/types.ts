@@ -24,7 +24,7 @@ export interface UploadInput {
   folder: UploadFolder;
   /** Smaller WebP renditions to store alongside `data`, keyed by width (e.g. `<uuid>-400.webp`, `<uuid>-800.webp`). Omit for folders that don't need responsive variants (logo). */
   variants?: Partial<Record<ImageVariantWidth, Buffer>>;
-  /** Accepted for interface completeness, but never used to name the stored file — see CLAUDE.md. */
+  /** Accepted for interface completeness, but never used to name the stored file: every upload is always saved as a fresh `<uuid>.webp`, regardless of what was originally uploaded. */
   originalName?: string;
 }
 

@@ -23,8 +23,8 @@ function withAdminHeaders(response: Response): Response {
 /**
  * Report-only for now: the site's own inline <script> tags (nonced below)
  * and the Google Maps embed are already accounted for, but this hasn't
- * been observed against real traffic yet. See CLAUDE.md / the SEO pass
- * summary for what to check in the browser console before switching this
+ * been observed against real traffic yet. See DEPLOYMENT.md's first-deploy
+ * checklist for what to check in the browser console before switching this
  * to an enforcing Content-Security-Policy.
  */
 function buildCspReportOnly(nonce: string): string {

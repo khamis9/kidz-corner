@@ -1,6 +1,7 @@
 # build output
 dist/
 .astro/
+.vercel/
 
 # owner-uploaded images (regenerable; not seed content)
 /uploads/

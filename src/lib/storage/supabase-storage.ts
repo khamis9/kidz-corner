@@ -29,8 +29,10 @@ function variantFilename(baseFilename: string, width: ImageVariantWidth): string
 /**
  * Supabase Storage implementation of the Storage interface — one bucket
  * per upload folder (logo, toys, gallery, events, hero, about, packages,
- * misc), matching the local implementation's folder names exactly. See
- * CLAUDE.md for the bucket policies (public read, service-role-only write).
+ * misc), matching the local implementation's folder names exactly. Each
+ * bucket is public-read (no auth token needed for a GET) with writes
+ * restricted to the service role key only — see scripts/setup-supabase-buckets.ts,
+ * which creates them with that policy.
  *
  * Env vars are read lazily in the constructor, not at module load, so
  * importing this file never requires STORAGE_DRIVER=supabase's env vars
