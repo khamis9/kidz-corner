@@ -9,6 +9,7 @@ import type {
   ToyCategory,
 } from "../schema";
 import { JsonStoreRepo } from "./json-store";
+import { SupabaseStoreRepo } from "./supabase-store";
 
 export type NewToyCategory = Omit<ToyCategory, "id">;
 export type NewToy = Omit<Toy, "id">;
@@ -75,5 +76,20 @@ export interface Repo {
   deleteReview(id: string): Promise<void>;
 }
 
-// Overridable via DATA_DIR so tests (and the manual verification pass) never touch the real data/ folder.
-export const repo: Repo = new JsonStoreRepo(import.meta.env.DATA_DIR || undefined);
+/**
+ * Which backend `repo` is. Defaults to "json" so nothing changes until
+ * this is deliberately flipped — see scripts/migrate-to-supabase.ts and
+ * supabase/migrations/001_init.sql before ever setting this to "supabase".
+ * Roll back at any time by unsetting REPO_DRIVER (or setting it back to
+ * "json"); the JSON implementation is kept fully intact, not replaced.
+ */
+function createRepo(): Repo {
+  const driver = import.meta.env.REPO_DRIVER || "json";
+  if (driver === "supabase") {
+    return new SupabaseStoreRepo();
+  }
+  // Overridable via DATA_DIR so tests (and the manual verification pass) never touch the real data/ folder.
+  return new JsonStoreRepo(import.meta.env.DATA_DIR || undefined);
+}
+
+export const repo: Repo = createRepo();

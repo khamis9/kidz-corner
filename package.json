@@ -13,12 +13,14 @@
     "seed": "tsx scripts/seed.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "admin:setup": "tsx scripts/admin-setup.ts",
+    "migrate:supabase": "tsx scripts/migrate-to-supabase.ts",
     "test": "vitest run"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.6",
     "@fontsource-variable/baloo-2": "^5.3.0",
     "@fontsource-variable/nunito": "^5.3.0",
+    "@supabase/supabase-js": "^2.117.1",
     "@tailwindcss/vite": "^4.3.3",
     "astro": "^7.3.3",
     "sharp": "^0.35.4",
