@@ -1,0 +1,112 @@
+{
+  "business_name": "Kidz Corner",
+  "tagline": "Making Memories",
+  "logo_url": "/brand/logo.webp",
+  "whatsapp_number": "2348077831860",
+  "phone": "+234 807 783 1860",
+  "email": null,
+  "address": "Plot 15 Chief Yesufu Abiodun, Oniru Road, Lagos",
+  "maps_embed_url": null,
+  "directions_url": "https://maps.app.goo.gl/XZcq713yvTqS2FRV6",
+  "landmarks": null,
+  "parking_info": null,
+  "opening_hours": [
+    {
+      "day": "Monday",
+      "open": null,
+      "close": null,
+      "closed": true
+    },
+    {
+      "day": "Tuesday",
+      "open": "09:00",
+      "close": "19:00",
+      "closed": false
+    },
+    {
+      "day": "Wednesday",
+      "open": "09:00",
+      "close": "19:00",
+      "closed": false
+    },
+    {
+      "day": "Thursday",
+      "open": "09:00",
+      "close": "19:00",
+      "closed": false
+    },
+    {
+      "day": "Friday",
+      "open": "09:00",
+      "close": "19:00",
+      "closed": false
+    },
+    {
+      "day": "Saturday",
+      "open": "09:00",
+      "close": "19:00",
+      "closed": false
+    },
+    {
+      "day": "Sunday",
+      "open": "09:00",
+      "close": "19:00",
+      "closed": false
+    }
+  ],
+  "instagram_url": "https://www.instagram.com/kidzcorner_ng",
+  "facebook_url": null,
+  "tiktok_url": null,
+  "hero_headline": "Play, Learn, Create & Celebrate!",
+  "hero_subtext": "[Placeholder for owner: write a short, friendly line about what makes Kidz Corner special for families in Lagos.]",
+  "hero_image_url": null,
+  "about_text": "[Placeholder for owner: tell parents the Kidz Corner story here: who you are, what you offer (toy store, indoor playground, activity room, birthdays and events), and why families love visiting.]",
+  "about_image_url": null,
+  "about_highlights": [
+    {
+      "title": "Supervised Play",
+      "text": "[Placeholder for owner: add a sentence about how children are supervised while they play.]"
+    },
+    {
+      "title": "Creative Activities",
+      "text": "[Placeholder for owner: add a sentence about the activity room experience.]"
+    },
+    {
+      "title": "Toys Under One Roof",
+      "text": "[Placeholder for owner: add a sentence about the toy shop.]"
+    },
+    {
+      "title": "Easy WhatsApp Booking",
+      "text": "[Placeholder for owner: add a sentence about how easy booking is via WhatsApp.]"
+    }
+  ],
+  "featured_activities": [
+    {
+      "title": "Indoor Playground",
+      "description": "A fully supervised play area where children can climb, slide and explore in a safe, fun environment.",
+      "image_url": null
+    },
+    {
+      "title": "Soft Play for Toddlers",
+      "description": "A safe, supervised play space just for our youngest visitors.",
+      "image_url": null
+    },
+    {
+      "title": "Activity Room",
+      "description": "Guided creative sessions including painting, slime making, bracelet making, crafts and sensory play.",
+      "image_url": null
+    },
+    {
+      "title": "Toy Store",
+      "description": "Browse and buy toys for kids of all ages, right on site.",
+      "image_url": null
+    },
+    {
+      "title": "Birthdays & Events",
+      "description": "We host birthday parties and events. Ask us about dates and packages.",
+      "image_url": null
+    }
+  ],
+  "seo_title_home": null,
+  "seo_description_home": null
+}

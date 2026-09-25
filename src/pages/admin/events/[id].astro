@@ -1,0 +1,47 @@
+---
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import PageHeader from "../../../components/admin/PageHeader.astro";
+import AdminCard from "../../../components/admin/AdminCard.astro";
+import EventForm from "../../../components/admin/EventForm.astro";
+import { repo } from "../../../lib/repo";
+import { setFlash } from "../../../lib/admin/flash";
+import { cleanupReplacedImage } from "../../../lib/admin/image-cleanup";
+import { isImageStillInUse } from "../../../lib/admin/image-usage";
+import { parseEventForm } from "../../../lib/admin/event-form";
+
+const isProd = import.meta.env.PROD;
+const { id } = Astro.params;
+
+const event = id ? await repo.getEvent(id) : null;
+if (!event) {
+  return Astro.redirect("/admin/events");
+}
+
+if (Astro.request.method === "POST") {
+  if (!Astro.locals.session) {
+    return Astro.redirect("/admin/login");
+  }
+
+  const form = await Astro.request.formData();
+  const result = parseEventForm(form);
+
+  if (!result.ok || !result.data) {
+    setFlash(Astro.cookies, { type: "error", message: result.error ?? "Something went wrong." }, isProd);
+    return Astro.redirect(`/admin/events/${event.id}`);
+  }
+
+  const oldImage = event.image_url;
+  await repo.updateEvent(event.id, result.data);
+  await cleanupReplacedImage(oldImage, result.data.image_url, () => isImageStillInUse(oldImage ?? "", { eventId: event.id }));
+
+  setFlash(Astro.cookies, { type: "success", message: "Saved!" }, isProd);
+  return Astro.redirect("/admin/events");
+}
+---
+
+<AdminLayout title="Edit Event">
+  <PageHeader title={`Edit ${event.title}`} description="Update this event's details." />
+  <AdminCard>
+    <EventForm event={event} backHref="/admin/events" />
+  </AdminCard>
+</AdminLayout>

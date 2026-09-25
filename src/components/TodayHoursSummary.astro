@@ -1,0 +1,26 @@
+---
+import type { OpeningHour } from "../lib/schema";
+import { getTodayHours, isOpenNow } from "../lib/hours";
+import Badge from "./ui/Badge.astro";
+
+interface Props {
+  openingHours: OpeningHour[];
+  class?: string;
+}
+
+const { openingHours, class: className } = Astro.props;
+const today = getTodayHours(openingHours);
+const openNow = isOpenNow(openingHours);
+---
+
+<div class:list={["flex flex-wrap items-center gap-3", className]}>
+  <Badge variant={openNow ? "teal" : "pink"} pulse={openNow}>{openNow ? "Open now" : "Closed now"}</Badge>
+  {
+    today && (
+      <p class="text-ink-muted">Today: {today.closed ? "Closed" : `${today.open} to ${today.close}`}</p>
+    )
+  }
+  <a href="/contact" class="-my-3 inline-flex min-h-[48px] items-center py-3 font-display font-semibold text-primary-700 underline underline-offset-4">
+    See full hours
+  </a>
+</div>

@@ -1,0 +1,349 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Container from "../components/ui/Container.astro";
+import Button from "../components/ui/Button.astro";
+import WhatsAppButton from "../components/ui/WhatsAppButton.astro";
+import SectionHeading from "../components/ui/SectionHeading.astro";
+import Card from "../components/ui/Card.astro";
+import Badge from "../components/ui/Badge.astro";
+import PriceRow from "../components/ui/PriceRow.astro";
+import ResponsiveImage from "../components/ui/ResponsiveImage.astro";
+import EmptyState from "../components/ui/EmptyState.astro";
+import Balloon from "../components/ui/decorative/Balloon.astro";
+import Star from "../components/ui/decorative/Star.astro";
+import Cloud from "../components/ui/decorative/Cloud.astro";
+import { messages } from "../lib/whatsapp";
+import { repo } from "../lib/repo";
+
+// A dev-only reference page: never meant to be reachable once the site is live.
+if (import.meta.env.PROD) {
+  Astro.response.status = 404;
+  return Astro.rewrite("/404");
+}
+
+const settings = await repo.getSettings();
+
+// Self-contained placeholder "photo" (no network dependency) for the ResponsiveImage demo below.
+const demoImageSrc =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='320' viewBox='0 0 480 320'%3E%3Crect width='480' height='320' fill='%23B9C7F7'/%3E%3Ccircle cx='120' cy='230' r='60' fill='%23FFAA5C'/%3E%3Ccircle cx='360' cy='200' r='40' fill='%23FF9BC4'/%3E%3Ccircle cx='240' cy='90' r='36' fill='%23FFE58A'/%3E%3C/svg%3E";
+
+const colorFamilies = [
+  {
+    label: "Primary blue",
+    swatches: [
+      { shade: 50, bg: "bg-primary-50" },
+      { shade: 100, bg: "bg-primary-100" },
+      { shade: 200, bg: "bg-primary-200" },
+      { shade: 300, bg: "bg-primary-300" },
+      { shade: 400, bg: "bg-primary-400" },
+      { shade: 500, bg: "bg-primary-500" },
+      { shade: 600, bg: "bg-primary-600" },
+      { shade: 700, bg: "bg-primary-700" },
+      { shade: 800, bg: "bg-primary-800" },
+      { shade: 900, bg: "bg-primary-900" },
+    ],
+  },
+  {
+    label: "Accent orange",
+    swatches: [
+      { shade: 50, bg: "bg-orange-50" },
+      { shade: 100, bg: "bg-orange-100" },
+      { shade: 200, bg: "bg-orange-200" },
+      { shade: 300, bg: "bg-orange-300" },
+      { shade: 400, bg: "bg-orange-400" },
+      { shade: 500, bg: "bg-orange-500" },
+      { shade: 600, bg: "bg-orange-600" },
+      { shade: 700, bg: "bg-orange-700" },
+      { shade: 800, bg: "bg-orange-800" },
+      { shade: 900, bg: "bg-orange-900" },
+    ],
+  },
+  {
+    label: "Accent pink",
+    swatches: [
+      { shade: 50, bg: "bg-pink-50" },
+      { shade: 100, bg: "bg-pink-100" },
+      { shade: 200, bg: "bg-pink-200" },
+      { shade: 300, bg: "bg-pink-300" },
+      { shade: 400, bg: "bg-pink-400" },
+      { shade: 500, bg: "bg-pink-500" },
+      { shade: 600, bg: "bg-pink-600" },
+      { shade: 700, bg: "bg-pink-700" },
+      { shade: 800, bg: "bg-pink-800" },
+      { shade: 900, bg: "bg-pink-900" },
+    ],
+  },
+  {
+    label: "Teal",
+    swatches: [
+      { shade: 50, bg: "bg-teal-50" },
+      { shade: 100, bg: "bg-teal-100" },
+      { shade: 200, bg: "bg-teal-200" },
+      { shade: 300, bg: "bg-teal-300" },
+      { shade: 400, bg: "bg-teal-400" },
+      { shade: 500, bg: "bg-teal-500" },
+      { shade: 600, bg: "bg-teal-600" },
+      { shade: 700, bg: "bg-teal-700" },
+      { shade: 800, bg: "bg-teal-800" },
+      { shade: 900, bg: "bg-teal-900" },
+    ],
+  },
+  {
+    label: "Purple",
+    swatches: [
+      { shade: 50, bg: "bg-purple-50" },
+      { shade: 100, bg: "bg-purple-100" },
+      { shade: 200, bg: "bg-purple-200" },
+      { shade: 300, bg: "bg-purple-300" },
+      { shade: 400, bg: "bg-purple-400" },
+      { shade: 500, bg: "bg-purple-500" },
+      { shade: 600, bg: "bg-purple-600" },
+      { shade: 700, bg: "bg-purple-700" },
+      { shade: 800, bg: "bg-purple-800" },
+      { shade: 900, bg: "bg-purple-900" },
+    ],
+  },
+  {
+    label: "Sunny yellow",
+    swatches: [
+      { shade: 50, bg: "bg-yellow-50" },
+      { shade: 100, bg: "bg-yellow-100" },
+      { shade: 200, bg: "bg-yellow-200" },
+      { shade: 300, bg: "bg-yellow-300" },
+      { shade: 400, bg: "bg-yellow-400" },
+      { shade: 500, bg: "bg-yellow-500" },
+      { shade: 600, bg: "bg-yellow-600" },
+      { shade: 700, bg: "bg-yellow-700" },
+      { shade: 800, bg: "bg-yellow-800" },
+      { shade: 900, bg: "bg-yellow-900" },
+    ],
+  },
+] as const;
+
+const buttonVariants = ["primary", "secondary", "outline", "whatsapp-green"] as const;
+const buttonSizes = ["sm", "md", "lg"] as const;
+const badgeVariants = ["primary", "orange", "pink", "teal", "purple", "yellow", "neutral"] as const;
+const cardTones = ["white", "cream", "blue", "orange", "pink", "teal", "purple", "yellow"] as const;
+---
+
+<BaseLayout
+  title="Styleguide"
+  description="Internal design system reference for Kidz Corner. Not a public page."
+  noindex
+>
+  <Container class="space-y-20 py-16">
+    <section>
+      <h1 class="font-display text-4xl font-extrabold text-ink">Kidz Corner styleguide</h1>
+      <p class="mt-2 max-w-2xl text-ink-muted">
+        Every design token and shared component in one place. This page is <code>noindex</code> and
+        temporary, for internal review only. Resize the window below the <code>lg</code> breakpoint
+        (or use the hamburger button above) to try the mobile menu.
+      </p>
+    </section>
+
+    <section aria-labelledby="logo-heading">
+      <h2 id="logo-heading" class="font-display text-2xl font-bold text-ink">Logo</h2>
+      <p class="mt-2 max-w-2xl text-ink-muted">
+        The primary, orange, and pink scales above are calibrated to match this asset. See the
+        header above and the footer below for it in context.
+      </p>
+      <div class="mt-6 flex flex-wrap items-end gap-6">
+        {
+          settings.logo_url ? (
+            <img
+              src={settings.logo_url}
+              alt={settings.business_name}
+              width="200"
+              height="200"
+              class="h-40 w-40 rounded-lg bg-white object-contain p-2 shadow-soft"
+            />
+          ) : (
+            <p class="text-pink-700">
+              settings.logo_url is not set, showing the text wordmark fallback instead.
+            </p>
+          )
+        }
+      </div>
+    </section>
+
+    <section aria-labelledby="colors-heading">
+      <h2 id="colors-heading" class="font-display text-2xl font-bold text-ink">Colors</h2>
+      <div class="mt-6 space-y-8">
+        <div>
+          <p class="mb-2 font-display font-semibold text-ink">Cream / Ink / WhatsApp</p>
+          <div class="flex flex-wrap gap-3">
+            <div class="w-32 overflow-hidden rounded-md shadow-soft">
+              <div class="h-16 bg-cream"></div>
+              <p class="bg-white px-2 py-1 text-xs">cream</p>
+            </div>
+            <div class="w-32 overflow-hidden rounded-md shadow-soft">
+              <div class="h-16 bg-cream-100"></div>
+              <p class="bg-white px-2 py-1 text-xs">cream-100</p>
+            </div>
+            <div class="w-32 overflow-hidden rounded-md shadow-soft">
+              <div class="h-16 bg-ink"></div>
+              <p class="bg-white px-2 py-1 text-xs">ink</p>
+            </div>
+            <div class="w-32 overflow-hidden rounded-md shadow-soft">
+              <div class="h-16 bg-ink-muted"></div>
+              <p class="bg-white px-2 py-1 text-xs">ink-muted</p>
+            </div>
+            <div class="w-32 overflow-hidden rounded-md shadow-soft">
+              <div class="h-16 bg-whatsapp"></div>
+              <p class="bg-white px-2 py-1 text-xs">whatsapp</p>
+            </div>
+          </div>
+        </div>
+
+        {
+          colorFamilies.map((family) => (
+            <div>
+              <p class="mb-2 font-display font-semibold text-ink">{family.label}</p>
+              <div class="flex flex-wrap gap-2">
+                {family.swatches.map((swatch) => (
+                  <div class="w-20 overflow-hidden rounded-md shadow-soft">
+                    <div class={`h-14 ${swatch.bg}`} />
+                    <p class="bg-white px-1.5 py-1 text-[11px]">{swatch.shade}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    <section aria-labelledby="type-heading">
+      <h2 id="type-heading" class="font-display text-2xl font-bold text-ink">Typography</h2>
+      <div class="mt-6 space-y-4">
+        <p class="font-display text-5xl font-extrabold text-ink">Display H1: Baloo 2</p>
+        <p class="font-display text-4xl font-bold text-ink">Display H2: Baloo 2</p>
+        <p class="font-display text-2xl font-bold text-ink">Display H3: Baloo 2</p>
+        <p class="font-display text-xl font-semibold text-ink">Display H4: Baloo 2</p>
+        <p class="max-w-prose font-body text-lg text-ink">
+          Body text, Nunito. A safe, fully supervised play area where children can climb, slide,
+          explore, play with toys and burn off energy in a fun, stimulating environment.
+        </p>
+        <p class="max-w-prose font-body text-base text-ink-muted">
+          Muted body text, Nunito, ink-muted. Used for secondary copy and captions.
+        </p>
+      </div>
+    </section>
+
+    <section aria-labelledby="buttons-heading">
+      <h2 id="buttons-heading" class="font-display text-2xl font-bold text-ink">Buttons</h2>
+      <div class="mt-6 space-y-6">
+        {
+          buttonVariants.map((variant) => (
+            <div>
+              <p class="mb-2 font-display font-semibold capitalize text-ink">{variant}</p>
+              <div class="flex flex-wrap items-center gap-3">
+                {buttonSizes.map((size) => (
+                  <Button variant={variant} size={size}>
+                    {variant} / {size}
+                  </Button>
+                ))}
+                <Button variant={variant} disabled>
+                  disabled
+                </Button>
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    <section aria-labelledby="whatsapp-heading">
+      <h2 id="whatsapp-heading" class="font-display text-2xl font-bold text-ink">WhatsAppButton</h2>
+      <div class="mt-6 flex flex-wrap gap-3">
+        <WhatsAppButton message={messages.bookNow()} label="Book Now" />
+        <WhatsAppButton message={messages.checkAvailability()} label="Check Availability" size="sm" />
+        <WhatsAppButton message={messages.bookBirthdayParty()} label="Book a Birthday Party" size="lg" />
+      </div>
+    </section>
+
+    <section aria-labelledby="heading-heading">
+      <h2 id="heading-heading" class="font-display text-2xl font-bold text-ink">SectionHeading</h2>
+      <div class="mt-6 rounded-lg bg-white p-8 shadow-soft">
+        <SectionHeading
+          eyebrow="Indoor Playground"
+          title="Play, Learn, Create & Celebrate!"
+          subtitle="A safe, fully supervised play area where children can climb, slide, explore, and burn off energy."
+        />
+      </div>
+    </section>
+
+    <section aria-labelledby="cards-heading">
+      <h2 id="cards-heading" class="font-display text-2xl font-bold text-ink">Cards</h2>
+      <div class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {
+          cardTones.map((tone) => (
+            <Card tone={tone}>
+              <p class="font-display font-semibold capitalize text-ink">{tone}</p>
+              <p class="mt-1 text-sm text-ink-muted">Card content</p>
+            </Card>
+          ))
+        }
+      </div>
+    </section>
+
+    <section aria-labelledby="badges-heading">
+      <h2 id="badges-heading" class="font-display text-2xl font-bold text-ink">Badges</h2>
+      <div class="mt-6 flex flex-wrap gap-2">
+        {badgeVariants.map((variant) => <Badge variant={variant}>{variant}</Badge>)}
+      </div>
+    </section>
+
+    <section aria-labelledby="pricerow-heading">
+      <h2 id="pricerow-heading" class="font-display text-2xl font-bold text-ink">PriceRow</h2>
+      <div class="mt-6 max-w-md space-y-3 rounded-lg bg-white p-6 shadow-soft">
+        <PriceRow label="1 hour" price={7000} />
+        <PriceRow label="2 hours" price={12000} />
+        <PriceRow label="Full day" price={30000} />
+        <PriceRow label="Birthday package" price={null} />
+      </div>
+    </section>
+
+    <section aria-labelledby="image-heading">
+      <h2 id="image-heading" class="font-display text-2xl font-bold text-ink">ResponsiveImage</h2>
+      <div class="mt-6 grid max-w-xl grid-cols-2 gap-4">
+        <div>
+          <p class="mb-2 text-sm text-ink-muted">With src</p>
+          <ResponsiveImage
+            src={demoImageSrc}
+            alt="Illustrative placeholder, not a real photo"
+            width={480}
+            height={320}
+            class="rounded-md"
+          />
+        </div>
+        <div>
+          <p class="mb-2 text-sm text-ink-muted">No src (fallback)</p>
+          <ResponsiveImage src={null} alt="Missing photo placeholder" width={480} height={320} placeholderColor="pink" class="rounded-md" />
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="empty-heading">
+      <h2 id="empty-heading" class="font-display text-2xl font-bold text-ink">EmptyState</h2>
+      <div class="mt-6 max-w-lg">
+        <EmptyState title="No events yet" message="Check back soon, or ask us on WhatsApp for what's coming up.">
+          <WhatsAppButton message={messages.checkAvailability()} label="Ask on WhatsApp" size="sm" />
+        </EmptyState>
+      </div>
+    </section>
+
+    <section aria-labelledby="decorative-heading">
+      <h2 id="decorative-heading" class="font-display text-2xl font-bold text-ink">Decorative SVGs</h2>
+      <div class="mt-6 flex flex-wrap items-end gap-8">
+        <Balloon color="pink" class="h-24 w-16" />
+        <Balloon color="blue" class="h-24 w-16" />
+        <Balloon color="orange" class="h-24 w-16" />
+        <Star color="yellow" class="h-12 w-12" />
+        <Star color="teal" class="h-12 w-12" />
+        <Cloud color="white" class="h-14 w-24" />
+        <Cloud color="purple" class="h-14 w-24" />
+      </div>
+    </section>
+  </Container>
+</BaseLayout>

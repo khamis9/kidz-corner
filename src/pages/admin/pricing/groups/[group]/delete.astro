@@ -1,0 +1,48 @@
+---
+import AdminLayout from "../../../../../layouts/AdminLayout.astro";
+import PageHeader from "../../../../../components/admin/PageHeader.astro";
+import AdminCard from "../../../../../components/admin/AdminCard.astro";
+import Notice from "../../../../../components/admin/Notice.astro";
+import Button from "../../../../../components/ui/Button.astro";
+import { repo } from "../../../../../lib/repo";
+import { setFlash } from "../../../../../lib/admin/flash";
+
+const isProd = import.meta.env.PROD;
+const { group } = Astro.params;
+
+const allRows = await repo.listPlayPricing();
+const groupRows = group ? allRows.filter((r) => r.group === group) : [];
+
+if (!group || groupRows.length === 0) {
+  return Astro.redirect("/admin/pricing");
+}
+
+if (Astro.request.method === "POST") {
+  if (!Astro.locals.session) {
+    return Astro.redirect("/admin/login");
+  }
+
+  for (const row of groupRows) {
+    await repo.deletePlayPricing(row.id);
+  }
+  setFlash(Astro.cookies, { type: "success", message: `"${group}" and its ${groupRows.length} row(s) were removed.` }, isProd);
+  return Astro.redirect("/admin/pricing");
+}
+---
+
+<AdminLayout title="Delete Price Group">
+  <PageHeader title="Delete Price Group" description="This can't be undone." />
+  <AdminCard class="max-w-lg">
+    <p class="font-display text-lg font-bold text-ink">{group}</p>
+    <p class="mt-1 text-ink-muted">
+      {groupRows.length} price row{groupRows.length === 1 ? "" : "s"}
+    </p>
+    <Notice type="error" class="mt-4">
+      Are you sure you want to delete "{group}" and all {groupRows.length} of its price rows? This can't be undone.
+    </Notice>
+    <form method="post" class="mt-6 flex items-center justify-end gap-3">
+      <a href="/admin/pricing" class="font-semibold text-ink-muted hover:text-ink">Cancel</a>
+      <Button type="submit" variant="secondary">Delete group</Button>
+    </form>
+  </AdminCard>
+</AdminLayout>

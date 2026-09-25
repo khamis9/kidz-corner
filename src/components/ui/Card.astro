@@ -1,0 +1,43 @@
+---
+type Tone = "white" | "cream" | "blue" | "orange" | "pink" | "teal" | "purple" | "yellow";
+type Padding = "sm" | "md" | "lg";
+
+interface Props {
+  tone?: Tone;
+  padding?: Padding;
+  class?: string;
+  /** Adds a small hover/tap lift for cards that hold their own action (toy, activity, package cards). */
+  interactive?: boolean;
+}
+
+const { tone = "white", padding = "md", class: className, interactive = false } = Astro.props;
+
+const tones: Record<Tone, string> = {
+  white: "bg-white",
+  cream: "bg-cream-100",
+  blue: "bg-primary-50",
+  orange: "bg-orange-50",
+  pink: "bg-pink-50",
+  teal: "bg-teal-50",
+  purple: "bg-purple-50",
+  yellow: "bg-yellow-50",
+};
+
+const paddings: Record<Padding, string> = {
+  sm: "p-4",
+  md: "p-6",
+  lg: "p-8",
+};
+---
+
+<div
+  class:list={[
+    "rounded-md shadow-soft",
+    tones[tone],
+    paddings[padding],
+    interactive && "transition-[transform,box-shadow] duration-200 ease-[var(--ease-playful)] hover:-translate-y-1 hover:shadow-float active:translate-y-0 active:shadow-soft",
+    className,
+  ]}
+>
+  <slot />
+</div>

@@ -1,0 +1,36 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Container from "../components/ui/Container.astro";
+import Button from "../components/ui/Button.astro";
+import WhatsAppButton from "../components/ui/WhatsAppButton.astro";
+import Star from "../components/ui/decorative/Star.astro";
+import Balloon from "../components/ui/decorative/Balloon.astro";
+import { messages } from "../lib/whatsapp";
+
+// A rewrite (e.g. an unknown /shop/[slug]) can hint where "back" should
+// really go — ?from=shop points this page's primary action at the shop
+// instead of home, while staying the one shared 404 page.
+const from = Astro.url.searchParams.get("from");
+const backHref = from === "shop" ? "/shop" : "/";
+const backLabel = from === "shop" ? "Back to Toy Shop" : "Back to Home";
+---
+
+<BaseLayout title="Page Not Found" description="This page doesn't exist. Head back home or chat with us on WhatsApp." noindex>
+  <Container class="relative overflow-hidden py-20 text-center sm:py-28">
+    <Star color="yellow" class="absolute left-6 top-4 h-10 w-10 sm:left-16" />
+    <Balloon color="pink" class="absolute right-8 top-0 h-24 w-16 sm:right-20" />
+
+    <p class="font-display text-6xl font-extrabold text-primary-600 sm:text-7xl">404</p>
+    <h1 class="mt-4 font-display text-4xl font-extrabold text-ink sm:text-5xl">
+      We couldn't find that page
+    </h1>
+    <p class="mx-auto mt-4 max-w-md text-lg text-ink-muted">
+      The page you're looking for may have moved. Let's get you back to somewhere fun.
+    </p>
+
+    <div class="mt-10 flex flex-wrap justify-center gap-3">
+      <Button href={backHref} variant="primary" size="lg">{backLabel}</Button>
+      <WhatsAppButton message={messages.askQuestion("I ended up on a broken link on your website.")} label="Ask Us on WhatsApp" size="lg" />
+    </div>
+  </Container>
+</BaseLayout>

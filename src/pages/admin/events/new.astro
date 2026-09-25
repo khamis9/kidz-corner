@@ -1,0 +1,42 @@
+---
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import PageHeader from "../../../components/admin/PageHeader.astro";
+import AdminCard from "../../../components/admin/AdminCard.astro";
+import EventForm from "../../../components/admin/EventForm.astro";
+import { repo } from "../../../lib/repo";
+import { setFlash } from "../../../lib/admin/flash";
+import { parseEventForm } from "../../../lib/admin/event-form";
+import { isPastDate } from "../../../lib/admin/events";
+import { getLagosDateString } from "../../../lib/hours";
+
+const isProd = import.meta.env.PROD;
+
+if (Astro.request.method === "POST") {
+  if (!Astro.locals.session) {
+    return Astro.redirect("/admin/login");
+  }
+
+  const form = await Astro.request.formData();
+  const result = parseEventForm(form);
+
+  if (!result.ok || !result.data) {
+    setFlash(Astro.cookies, { type: "error", message: result.error ?? "Something went wrong." }, isProd);
+    return Astro.redirect("/admin/events/new");
+  }
+
+  await repo.createEvent(result.data);
+
+  const pastWarning = isPastDate(result.data.event_date, getLagosDateString())
+    ? " Note: this date is already in the past."
+    : "";
+  setFlash(Astro.cookies, { type: "success", message: `Event added!${pastWarning}` }, isProd);
+  return Astro.redirect("/admin/events");
+}
+---
+
+<AdminLayout title="Add Event">
+  <PageHeader title="Add Event" description="Add a new event." />
+  <AdminCard>
+    <EventForm event={null} backHref="/admin/events" />
+  </AdminCard>
+</AdminLayout>

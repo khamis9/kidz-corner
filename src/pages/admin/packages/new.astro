@@ -1,0 +1,38 @@
+---
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import PageHeader from "../../../components/admin/PageHeader.astro";
+import AdminCard from "../../../components/admin/AdminCard.astro";
+import PartyPackageForm from "../../../components/admin/PartyPackageForm.astro";
+import { repo } from "../../../lib/repo";
+import { setFlash } from "../../../lib/admin/flash";
+import { parsePartyPackageForm } from "../../../lib/admin/party-package-form";
+
+const isProd = import.meta.env.PROD;
+
+if (Astro.request.method === "POST") {
+  if (!Astro.locals.session) {
+    return Astro.redirect("/admin/login");
+  }
+
+  const form = await Astro.request.formData();
+  const result = parsePartyPackageForm(form);
+
+  if (!result.ok || !result.data) {
+    setFlash(Astro.cookies, { type: "error", message: result.error ?? "Something went wrong." }, isProd);
+    return Astro.redirect("/admin/packages/new");
+  }
+
+  const existing = await repo.listPartyPackages();
+  const maxOrder = existing.length > 0 ? Math.max(...existing.map((p) => p.sort_order)) : -1;
+  await repo.createPartyPackage({ ...result.data, sort_order: maxOrder + 1 });
+  setFlash(Astro.cookies, { type: "success", message: "Package added!" }, isProd);
+  return Astro.redirect("/admin/packages");
+}
+---
+
+<AdminLayout title="Add Party Package">
+  <PageHeader title="Add Party Package" description="Add a new birthday package." />
+  <AdminCard>
+    <PartyPackageForm pkg={null} backHref="/admin/packages" />
+  </AdminCard>
+</AdminLayout>

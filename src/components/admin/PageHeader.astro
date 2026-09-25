@@ -1,0 +1,23 @@
+---
+interface Props {
+  title: string;
+  description?: string;
+  class?: string;
+}
+
+const { title, description, class: className } = Astro.props;
+---
+
+<div class:list={["mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between", className]}>
+  <div>
+    <h1 class="font-display text-2xl font-extrabold text-ink sm:text-3xl">{title}</h1>
+    {description && <p class="mt-1 text-ink-muted">{description}</p>}
+  </div>
+  {
+    Astro.slots.has("action") && (
+      <div class="shrink-0">
+        <slot name="action" />
+      </div>
+    )
+  }
+</div>

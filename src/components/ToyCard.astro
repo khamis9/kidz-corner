@@ -1,0 +1,45 @@
+---
+import Badge from "./ui/Badge.astro";
+import ResponsiveImage from "./ui/ResponsiveImage.astro";
+import WhatsAppButton from "./ui/WhatsAppButton.astro";
+import { messages } from "../lib/whatsapp";
+import { toyPriceLabel } from "../lib/shop";
+import type { Toy } from "../lib/schema";
+
+interface Props {
+  toy: Toy;
+}
+
+const { toy } = Astro.props;
+
+const message = toy.in_stock
+  ? messages.orderToy(toy.name, toy.price)
+  : messages.askQuestion(`Is "${toy.name}" available?`);
+const whatsappLabel = toy.in_stock ? "Order on WhatsApp" : "Ask Us on WhatsApp";
+---
+
+<div class="group relative flex h-full flex-col overflow-hidden rounded-md bg-white shadow-soft transition-[transform,box-shadow] duration-200 ease-[var(--ease-playful)] has-[a:hover]:-translate-y-1 has-[a:hover]:shadow-float has-[a:active]:translate-y-0 has-[a:active]:shadow-soft">
+  <a
+    href={`/shop/${toy.slug}`}
+    class="absolute inset-0 z-0 rounded-md focus-visible:outline-3 focus-visible:outline-primary-500 focus-visible:outline-offset-2"
+    aria-label={toy.name}
+  />
+
+  <ResponsiveImage src={toy.image_url} alt={toy.name} width={400} height={400} placeholderColor="orange" />
+
+  <div class="flex flex-1 flex-col p-4">
+    <div class="flex flex-wrap items-center gap-1.5">
+      {toy.is_sample && <Badge variant="yellow">Sample</Badge>}
+      <Badge variant={toy.in_stock ? "teal" : "pink"}>{toy.in_stock ? "In stock" : "Out of stock"}</Badge>
+    </div>
+
+    <h3 class="mt-2 line-clamp-1 font-display font-bold text-ink">{toy.name}</h3>
+    <p class="mt-0.5 font-display text-lg font-bold text-primary-700">{toyPriceLabel(toy.price)}</p>
+    <p class="text-sm text-ink-muted">Ages {toy.age_range}</p>
+    <p class="mt-1 line-clamp-1 text-sm text-ink-muted">{toy.description}</p>
+
+    <div class="relative z-10 mt-3">
+      <WhatsAppButton message={message} label={whatsappLabel} class="w-full" />
+    </div>
+  </div>
+</div>

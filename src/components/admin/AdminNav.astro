@@ -1,0 +1,67 @@
+---
+import { adminIcons } from "./icons";
+
+interface Props {
+  currentPath: string;
+  /** Large tap targets on the mobile full-screen menu, more compact in the desktop sidebar. */
+  variant?: "sidebar" | "mobile";
+}
+
+const { currentPath, variant = "sidebar" } = Astro.props;
+
+const navItems = [
+  { label: "Dashboard", href: "/admin", icon: "dashboard" },
+  { label: "Settings", href: "/admin/settings", icon: "settings" },
+  { label: "Play & Prices", href: "/admin/pricing", icon: "pricing" },
+  { label: "Toys", href: "/admin/toys", icon: "toys" },
+  { label: "Toy Categories", href: "/admin/categories", icon: "categories" },
+  { label: "Party Packages", href: "/admin/packages", icon: "packages" },
+  { label: "Events", href: "/admin/events", icon: "events" },
+  { label: "Gallery", href: "/admin/gallery", icon: "gallery" },
+  { label: "Reviews", href: "/admin/reviews", icon: "reviews" },
+] as const;
+
+const isActive = (href: string) => (href === "/admin" ? currentPath === "/admin" : currentPath.startsWith(href));
+
+const itemClass =
+  variant === "mobile"
+    ? "flex min-h-[48px] items-center gap-3 rounded-lg px-4 font-display text-sm font-semibold transition-colors"
+    : "flex min-h-[44px] items-center gap-3 rounded-lg px-3 font-display text-sm font-semibold transition-colors";
+---
+
+<nav aria-label="Admin" class="flex flex-col gap-1">
+  {
+    navItems.map((item) => (
+      <a
+        href={item.href}
+        aria-current={isActive(item.href) ? "page" : undefined}
+        class:list={[
+          itemClass,
+          isActive(item.href) ? "bg-primary-100 text-primary-700" : "text-ink hover:bg-cream-100",
+        ]}
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0" set:html={adminIcons[item.icon]} />
+        {item.label}
+      </a>
+    ))
+  }
+
+  <div class="my-2 border-t border-cream-100" />
+
+  <a
+    href="/"
+    target="_blank"
+    rel="noopener noreferrer"
+    class:list={[itemClass, "text-ink hover:bg-cream-100"]}
+  >
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0" set:html={adminIcons["view-site"]} />
+    View site
+  </a>
+
+  <form method="post" action="/admin/logout">
+    <button type="submit" class:list={[itemClass, "w-full text-left text-pink-700 hover:bg-pink-50"]}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" class="shrink-0" set:html={adminIcons.logout} />
+      Logout
+    </button>
+  </form>
+</nav>

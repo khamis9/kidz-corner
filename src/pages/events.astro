@@ -1,0 +1,90 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Container from "../components/ui/Container.astro";
+import EmptyState from "../components/ui/EmptyState.astro";
+import WhatsAppButton from "../components/ui/WhatsAppButton.astro";
+import SectionHeading from "../components/ui/SectionHeading.astro";
+import EventCard from "../components/EventCard.astro";
+import Balloon from "../components/ui/decorative/Balloon.astro";
+import Star from "../components/ui/decorative/Star.astro";
+import { repo } from "../lib/repo";
+import { messages } from "../lib/whatsapp";
+import { getLagosDateString } from "../lib/hours";
+import { splitUpcomingPast } from "../lib/admin/events";
+import { EVENTS_TITLE, EVENTS_DESCRIPTION } from "../lib/seo/meta";
+import { buildEventSchema } from "../lib/seo/json-ld";
+
+const settings = await repo.getSettings();
+const allEvents = await repo.listEvents();
+const published = allEvents.filter((event) => event.is_published);
+
+const { upcoming, past } = splitUpcomingPast(published, getLagosDateString());
+const eventSchemas = upcoming.map((event) => buildEventSchema(event, settings));
+---
+
+<BaseLayout title={EVENTS_TITLE} titleIsComplete description={EVENTS_DESCRIPTION} jsonLd={eventSchemas}>
+  <Container class="relative overflow-hidden py-16 sm:py-20">
+    <Star color="teal" class="absolute left-6 top-2 h-9 w-9 sm:left-16" />
+    <Balloon color="orange" class="absolute right-6 top-0 h-24 w-16 rotate-6 sm:right-16" />
+
+    <SectionHeading as="h1" eyebrow="What's On" title="Events" />
+
+    <section class="mt-12" aria-label="Upcoming events" data-reveal>
+      {
+        upcoming.length > 0 && (
+          <h2 class="font-display text-2xl font-bold text-ink sm:text-3xl">Upcoming Events</h2>
+        )
+      }
+      {
+        upcoming.length === 0 ? (
+          <div class="mx-auto mt-6 max-w-lg">
+            <EmptyState
+              title="No upcoming events right now"
+              titleAs="p"
+              message={
+                settings.instagram_url
+                  ? "Follow us on Instagram or ask us on WhatsApp about what's coming up."
+                  : "Ask us on WhatsApp about what's coming up."
+              }
+            >
+              <div class="flex flex-wrap justify-center gap-3">
+                {settings.instagram_url && (
+                  <a
+                    href={settings.instagram_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center rounded-pill border-2 border-primary-600 px-6 py-3 font-display font-semibold text-primary-700 hover:bg-primary-50"
+                  >
+                    Follow on Instagram
+                  </a>
+                )}
+                <WhatsAppButton message={messages.askAboutEvents()} label="Ask on WhatsApp" />
+              </div>
+            </EmptyState>
+          </div>
+        ) : (
+          <div class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {upcoming.map((event) => (
+              <EventCard event={event} />
+            ))}
+          </div>
+        )
+      }
+    </section>
+
+    {
+      past.length > 0 && (
+        <section class="mt-16" aria-labelledby="past-events-heading" data-reveal>
+          <h2 id="past-events-heading" class="font-display text-2xl font-bold text-ink sm:text-3xl">
+            Past Events
+          </h2>
+          <div class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {past.map((event) => (
+              <EventCard event={event} isPast />
+            ))}
+          </div>
+        </section>
+      )
+    }
+  </Container>
+</BaseLayout>

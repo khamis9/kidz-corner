@@ -1,0 +1,33 @@
+---
+import AdminCard from "./AdminCard.astro";
+
+type Severity = "required" | "optional" | "info";
+
+interface Props {
+  label: string;
+  value: number | string;
+  href?: string;
+  /** Matching checklist severity, if this stat is also a checklist item. Only ties visually to the card when value is 0. */
+  severity?: Severity;
+}
+
+const { label, value, href, severity } = Astro.props;
+const Tag = href ? "a" : "div";
+const isFlagged = severity !== undefined && Number(value) === 0;
+
+const severityTint: Record<Severity, string> = {
+  required: "border-pink-200! bg-pink-50/50!",
+  optional: "border-yellow-200! bg-yellow-50/50!",
+  info: "border-primary-200! bg-primary-50/50!",
+};
+---
+
+<AdminCard
+  padding="md"
+  class:list={[href && "transition-colors hover:border-primary-200", isFlagged && severityTint[severity!]]}
+>
+  <Tag href={href} class="block">
+    <p class="text-sm font-semibold text-ink-muted">{label}</p>
+    <p class="mt-1 font-display text-3xl font-extrabold text-ink">{value}</p>
+  </Tag>
+</AdminCard>

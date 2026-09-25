@@ -1,0 +1,18 @@
+---
+import { formatNaira } from "../../lib/whatsapp";
+
+interface Props {
+  label: string;
+  price: number | null;
+  class?: string;
+}
+
+const { label, price, class: className } = Astro.props;
+const priceText = price === null ? "On request" : formatNaira(price);
+---
+
+<div class:list={["flex items-baseline gap-x-3 gap-y-1", className]}>
+  <span class="min-w-0 font-semibold text-ink">{label}</span>
+  <span class="mb-1.5 min-w-4 flex-1 shrink self-end border-b-2 border-dotted border-ink/25" aria-hidden="true"></span>
+  <span class="shrink-0 whitespace-nowrap font-display text-lg font-bold text-primary-700">{priceText}</span>
+</div>

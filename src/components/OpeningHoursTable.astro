@@ -1,0 +1,37 @@
+---
+import type { OpeningHour } from "../lib/schema";
+import { getTodayHours } from "../lib/hours";
+
+interface Props {
+  openingHours: OpeningHour[];
+  class?: string;
+}
+
+const { openingHours, class: className } = Astro.props;
+const today = getTodayHours(openingHours);
+
+const weekdayOrder = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const sorted = [...openingHours].sort((a, b) => weekdayOrder.indexOf(a.day) - weekdayOrder.indexOf(b.day));
+---
+
+<table class:list={["w-full text-left", className]}>
+  <caption class="sr-only">Opening hours</caption>
+  <tbody>
+    {
+      sorted.map((entry) => {
+        const isToday = entry.day === today?.day;
+        return (
+          <tr>
+            <th scope="row" class="py-1.5 pr-6 font-semibold text-ink">
+              {entry.day}
+              {isToday && <span class="sr-only"> (today)</span>}
+            </th>
+            <td class:list={["py-1.5", isToday ? "font-bold text-ink" : "text-ink-muted"]}>
+              {entry.closed ? "Closed" : `${entry.open} to ${entry.close}`}
+            </td>
+          </tr>
+        );
+      })
+    }
+  </tbody>
+</table>

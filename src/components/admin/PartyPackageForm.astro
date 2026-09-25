@@ -1,0 +1,165 @@
+---
+import Button from "../ui/Button.astro";
+import type { PartyPackage } from "../../lib/schema";
+
+interface Props {
+  pkg: PartyPackage | null;
+  backHref: string;
+}
+
+const { pkg, backHref } = Astro.props;
+
+const inputClass =
+  "min-h-[48px] w-full rounded-lg border-2 border-cream-100 bg-white px-4 text-base text-ink focus-visible:border-primary-500 focus-visible:outline-none";
+const textareaClass =
+  "w-full rounded-lg border-2 border-cream-100 bg-white px-4 py-3 text-base text-ink focus-visible:border-primary-500 focus-visible:outline-none";
+const labelClass = "block text-sm font-semibold text-ink";
+const helpClass = "mt-1 text-sm text-ink-muted";
+
+const inclusions = pkg?.inclusions ?? [];
+---
+
+<form method="post" class="space-y-5 pb-24">
+  <div>
+    <label class={labelClass} for="name">Package name</label>
+    <input class={inputClass} id="name" name="name" type="text" required value={pkg?.name ?? ""} />
+  </div>
+
+  <div>
+    <label class={labelClass} for="price">Price</label>
+    <p class={helpClass}>Leave blank to show "On request" instead of an amount.</p>
+    <div class="relative max-w-[12rem]">
+      <span class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-ink-muted">₦</span>
+      <input class={`${inputClass} pl-8`} id="price" name="price" type="text" inputmode="numeric" value={pkg?.price ?? ""} />
+    </div>
+  </div>
+
+  <div>
+    <label class={labelClass} for="max_children">Max children</label>
+    <p class={helpClass}>Leave blank if there's no set limit.</p>
+    <input class={`${inputClass} max-w-[10rem]`} id="max_children" name="max_children" type="text" inputmode="numeric" value={pkg?.max_children ?? ""} />
+  </div>
+
+  <div>
+    <label class={labelClass}>What's included</label>
+    <p class={helpClass}>Short points, one per line, e.g. "2 hours of playground access."</p>
+    <div data-repeater-list="inclusion" class="mt-2 space-y-2">
+      {
+        inclusions.map((text, i) => (
+          <div data-repeater-item class="flex items-center gap-2">
+            <input class={inputClass} type="text" name={`inclusion_${i}`} value={text} placeholder="e.g. 2 hours of playground access" />
+            <button type="button" data-repeater-up class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-cream-600 text-ink hover:bg-cream-100">↑</button>
+            <button type="button" data-repeater-down class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-cream-600 text-ink hover:bg-cream-100">↓</button>
+            <button type="button" data-repeater-remove class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-pink-600 text-pink-700 hover:bg-pink-50">✕</button>
+          </div>
+        ))
+      }
+    </div>
+    <template data-repeater-template="inclusion">
+      <div data-repeater-item class="flex items-center gap-2">
+        <input class={inputClass} type="text" name="inclusion_new" placeholder="e.g. 2 hours of playground access" />
+        <button type="button" data-repeater-up class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-cream-600 text-ink hover:bg-cream-100">↑</button>
+        <button type="button" data-repeater-down class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-cream-600 text-ink hover:bg-cream-100">↓</button>
+        <button type="button" data-repeater-remove class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-pink-600 text-pink-700 hover:bg-pink-50">✕</button>
+      </div>
+    </template>
+    <button type="button" data-repeater-add="inclusion" class="mt-3 min-h-[44px] rounded-pill border-2 border-primary-600 px-4 text-sm font-semibold text-primary-700 hover:bg-primary-50">
+      + Add a line
+    </button>
+  </div>
+
+  <div>
+    <label class={labelClass} for="themes">Themes</label>
+    <p class={helpClass}>One per line, e.g. "Superheroes", "Princess", "Cartoon characters."</p>
+    <textarea class={textareaClass} id="themes" name="themes" rows="3">{pkg?.themes.join("\n") ?? ""}</textarea>
+  </div>
+
+  <div>
+    <label class={labelClass} for="decorations">Decorations</label>
+    <p class={helpClass}>One per line, e.g. "Balloon arch", "Table setup", "Banners."</p>
+    <textarea class={textareaClass} id="decorations" name="decorations" rows="3">{pkg?.decorations.join("\n") ?? ""}</textarea>
+  </div>
+
+  <div>
+    <label class={labelClass} for="food_options">Food options</label>
+    <p class={helpClass}>One per line, e.g. "Small chops", "Birthday cake", "Drinks & snacks."</p>
+    <textarea class={textareaClass} id="food_options" name="food_options" rows="3">{pkg?.food_options.join("\n") ?? ""}</textarea>
+  </div>
+
+  <div>
+    <label class={labelClass} for="entertainment">Entertainment</label>
+    <p class={helpClass}>One per line, e.g. "Face painting", "Magician", "DJ & games."</p>
+    <textarea class={textareaClass} id="entertainment" name="entertainment" rows="3">{pkg?.entertainment.join("\n") ?? ""}</textarea>
+  </div>
+
+  <div>
+    <label class={labelClass} for="addons">Add-ons</label>
+    <p class={helpClass}>One per line, e.g. "Extra hour", "Party favors", "Photographer."</p>
+    <textarea class={textareaClass} id="addons" name="addons" rows="3">{pkg?.addons.join("\n") ?? ""}</textarea>
+  </div>
+
+  <div class="sticky bottom-0 left-0 right-0 -mx-4 flex items-center justify-between gap-3 border-t border-cream-100 bg-cream-100/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+    <a href={backHref} class="font-semibold text-ink-muted hover:text-ink">Cancel</a>
+    <Button type="submit" variant="primary">Save package</Button>
+  </div>
+</form>
+
+<script>
+  function renumber(list: HTMLElement, prefix: string) {
+    const pattern = new RegExp(`^${prefix}_[^_]+$`);
+    Array.from(list.children).forEach((item, index) => {
+      item.querySelectorAll<HTMLElement>("[name]").forEach((field) => {
+        const name = field.getAttribute("name");
+        if (!name || !pattern.test(name)) return;
+        field.setAttribute("name", `${prefix}_${index}`);
+      });
+    });
+  }
+
+  document.addEventListener("click", (event) => {
+    const target = event.target as Element;
+
+    const addBtn = target.closest<HTMLElement>("[data-repeater-add]");
+    if (addBtn) {
+      const prefix = addBtn.dataset.repeaterAdd!;
+      const list = document.querySelector<HTMLElement>(`[data-repeater-list="${prefix}"]`);
+      const template = document.querySelector<HTMLTemplateElement>(`template[data-repeater-template="${prefix}"]`);
+      if (!list || !template) return;
+      list.appendChild(template.content.cloneNode(true));
+      renumber(list, prefix);
+      return;
+    }
+
+    const removeBtn = target.closest("[data-repeater-remove]");
+    if (removeBtn) {
+      const item = removeBtn.closest<HTMLElement>("[data-repeater-item]");
+      const list = item?.parentElement;
+      item?.remove();
+      if (list?.dataset.repeaterList) renumber(list, list.dataset.repeaterList);
+      return;
+    }
+
+    const upBtn = target.closest("[data-repeater-up]");
+    if (upBtn) {
+      const item = upBtn.closest<HTMLElement>("[data-repeater-item]");
+      const prev = item?.previousElementSibling;
+      const list = item?.parentElement;
+      if (item && prev && list) {
+        list.insertBefore(item, prev);
+        if (list.dataset.repeaterList) renumber(list, list.dataset.repeaterList);
+      }
+      return;
+    }
+
+    const downBtn = target.closest("[data-repeater-down]");
+    if (downBtn) {
+      const item = downBtn.closest<HTMLElement>("[data-repeater-item]");
+      const next = item?.nextElementSibling;
+      const list = item?.parentElement;
+      if (item && next && list) {
+        list.insertBefore(next, item);
+        if (list.dataset.repeaterList) renumber(list, list.dataset.repeaterList);
+      }
+    }
+  });
+</script>

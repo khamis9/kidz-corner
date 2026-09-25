@@ -1,0 +1,26 @@
+---
+type Padding = "sm" | "md" | "lg" | "none";
+
+interface Props {
+  padding?: Padding;
+  class?: string;
+  /** Render as a native disclosure element instead of a plain div. Defaults to "div". */
+  as?: "div" | "details";
+  /** Only used when as="details": sets the native open attribute. */
+  open?: boolean;
+  id?: string;
+}
+
+const { padding = "md", class: className, as: Tag = "div", open = false, id } = Astro.props;
+
+const paddings: Record<Padding, string> = {
+  sm: "p-4",
+  md: "p-6",
+  lg: "p-8",
+  none: "",
+};
+---
+
+<Tag id={id} open={Tag === "details" ? open : undefined} class:list={["rounded-lg border border-cream-100 bg-white shadow-soft", paddings[padding], className]}>
+  <slot />
+</Tag>

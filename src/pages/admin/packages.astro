@@ -1,0 +1,141 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import PageHeader from "../../components/admin/PageHeader.astro";
+import AdminCard from "../../components/admin/AdminCard.astro";
+import EmptyState from "../../components/ui/EmptyState.astro";
+import Button from "../../components/ui/Button.astro";
+import { repo } from "../../lib/repo";
+import { setFlash } from "../../lib/admin/flash";
+import { formatNaira } from "../../lib/admin/price";
+
+const isProd = import.meta.env.PROD;
+
+function redirect(type: "success" | "error", message: string) {
+  setFlash(Astro.cookies, { type, message }, isProd);
+  return Astro.redirect("/admin/packages");
+}
+
+const str = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+
+if (Astro.request.method === "POST") {
+  if (!Astro.locals.session) {
+    return Astro.redirect("/admin/login");
+  }
+
+  const form = await Astro.request.formData();
+  const action = str(form, "action");
+  const id = str(form, "id");
+  const packages = await repo.listPartyPackages();
+  const pkg = packages.find((p) => p.id === id);
+
+  if (action === "move" && pkg) {
+    const direction = str(form, "direction");
+    const sorted = packages.slice().sort((a, b) => a.sort_order - b.sort_order);
+    const index = sorted.findIndex((p) => p.id === id);
+    const swapIndex = direction === "up" ? index - 1 : index + 1;
+    if (swapIndex < 0 || swapIndex >= sorted.length) return redirect("success", "Saved!");
+    [sorted[index], sorted[swapIndex]] = [sorted[swapIndex], sorted[index]];
+    await repo.reorderPartyPackages(sorted.map((p) => p.id));
+    return redirect("success", "Saved!");
+  }
+
+  if (action === "duplicate" && pkg) {
+    const maxOrder = packages.length > 0 ? Math.max(...packages.map((p) => p.sort_order)) : -1;
+    await repo.createPartyPackage({
+      name: `${pkg.name} (copy)`,
+      price: pkg.price,
+      max_children: pkg.max_children,
+      inclusions: pkg.inclusions,
+      themes: pkg.themes,
+      decorations: pkg.decorations,
+      food_options: pkg.food_options,
+      entertainment: pkg.entertainment,
+      addons: pkg.addons,
+      sort_order: maxOrder + 1,
+    });
+    return redirect("success", `Duplicated as "${pkg.name} (copy)".`);
+  }
+
+  return redirect("error", "Something went wrong. That action wasn't recognized.");
+}
+
+const packages = (await repo.listPartyPackages()).slice().sort((a, b) => a.sort_order - b.sort_order);
+---
+
+<AdminLayout title="Party Packages">
+  <PageHeader title="Party Packages" description="Birthday packages shown on the Parties page.">
+    <Button slot="action" href="/admin/packages/new" variant="primary">+ Add package</Button>
+  </PageHeader>
+
+  {
+    packages.length === 0 ? (
+      <EmptyState
+        title="No packages yet"
+        message={'While you have no packages, the public Parties page shows "Birthday packages are available on request" instead.'}
+      >
+        <Button href="/admin/packages/new" variant="primary">
+          + Add your first package
+        </Button>
+      </EmptyState>
+    ) : (
+      <AdminCard padding="sm">
+        <div class="divide-y divide-cream-100">
+          {
+            packages.map((pkg, index) => (
+              <div class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
+                <div class="min-w-0 flex-1">
+                  <a href={`/admin/packages/${pkg.id}`} class="font-display font-bold text-ink hover:underline">
+                    {pkg.name}
+                  </a>
+                  <p class="text-sm text-ink-muted">
+                    {pkg.price === null ? "On request" : formatNaira(pkg.price)}
+                    {pkg.max_children && ` · Up to ${pkg.max_children} children`}
+                  </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <form method="post">
+                    <input type="hidden" name="action" value="move" />
+                    <input type="hidden" name="id" value={pkg.id} />
+                    <input type="hidden" name="direction" value="up" />
+                    <button
+                      type="submit"
+                      disabled={index === 0}
+                      class="flex min-h-[48px] items-center gap-1.5 whitespace-nowrap rounded-pill border-2 border-cream-600 px-3 text-sm font-semibold text-ink hover:bg-cream-100 disabled:opacity-40"
+                      aria-label={`Move ${pkg.name} up`}
+                    >
+                      <span aria-hidden="true">↑</span> Move up
+                    </button>
+                  </form>
+                  <form method="post">
+                    <input type="hidden" name="action" value="move" />
+                    <input type="hidden" name="id" value={pkg.id} />
+                    <input type="hidden" name="direction" value="down" />
+                    <button
+                      type="submit"
+                      disabled={index === packages.length - 1}
+                      class="flex min-h-[48px] items-center gap-1.5 whitespace-nowrap rounded-pill border-2 border-cream-600 px-3 text-sm font-semibold text-ink hover:bg-cream-100 disabled:opacity-40"
+                      aria-label={`Move ${pkg.name} down`}
+                    >
+                      <span aria-hidden="true">↓</span> Move down
+                    </button>
+                  </form>
+                  <form method="post">
+                    <input type="hidden" name="action" value="duplicate" />
+                    <input type="hidden" name="id" value={pkg.id} />
+                    <button type="submit" class="min-h-[48px] rounded-pill border-2 border-cream-600 px-3 text-sm font-semibold text-ink hover:bg-cream-100">
+                      Duplicate
+                    </button>
+                  </form>
+                  <a href={`/admin/packages/${pkg.id}/delete`} class="flex min-h-[48px] items-center rounded-pill border-2 border-pink-600 px-3 text-sm font-semibold text-pink-700 hover:bg-pink-50">
+                    Delete
+                  </a>
+                </div>
+              </div>
+            ))
+          }
+        </div>
+      </AdminCard>
+    )
+  }
+</AdminLayout>

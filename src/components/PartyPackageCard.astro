@@ -1,0 +1,49 @@
+---
+import Card from "./ui/Card.astro";
+import Badge from "./ui/Badge.astro";
+import WhatsAppButton from "./ui/WhatsAppButton.astro";
+import { formatNaira, messages } from "../lib/whatsapp";
+import type { PartyPackage } from "../lib/schema";
+
+interface Props {
+  partyPackage: PartyPackage;
+}
+
+const { partyPackage: pkg } = Astro.props;
+
+const priceLabel = pkg.price === null ? "On request" : formatNaira(pkg.price);
+
+const lists = [
+  { label: "Inclusions", items: pkg.inclusions, variant: "primary" as const },
+  { label: "Themes", items: pkg.themes, variant: "pink" as const },
+  { label: "Decorations", items: pkg.decorations, variant: "purple" as const },
+  { label: "Food options", items: pkg.food_options, variant: "orange" as const },
+  { label: "Entertainment", items: pkg.entertainment, variant: "teal" as const },
+  { label: "Add-ons", items: pkg.addons, variant: "primary" as const },
+].filter((group) => group.items.length > 0);
+---
+
+<Card interactive class="flex h-full flex-col">
+  <h3 class="font-display text-xl font-bold text-ink">{pkg.name}</h3>
+  <p class="mt-1 font-display text-2xl font-extrabold text-primary-700">{priceLabel}</p>
+  {pkg.max_children && <p class="mt-1 text-sm text-ink-muted">Up to {pkg.max_children} children</p>}
+
+  <div class="mt-4 flex-1 space-y-3">
+    {
+      lists.map((group) => (
+        <div>
+          <p class="text-sm font-semibold text-ink-muted">{group.label}</p>
+          <div class="mt-1.5 flex flex-wrap gap-1.5">
+            {group.items.map((item) => (
+              <Badge variant={group.variant}>{item}</Badge>
+            ))}
+          </div>
+        </div>
+      ))
+    }
+  </div>
+
+  <div class="mt-6">
+    <WhatsAppButton message={messages.bookPartyPackage(pkg.name)} label="Book This Package" class="w-full" />
+  </div>
+</Card>

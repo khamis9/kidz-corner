@@ -1,0 +1,117 @@
+---
+import Notice from "./Notice.astro";
+import ImageUpload from "./ImageUpload.astro";
+import Button from "../ui/Button.astro";
+import type { Toy, ToyCategory } from "../../lib/schema";
+
+interface Props {
+  toy: Toy | null;
+  categories: ToyCategory[];
+  backHref: string;
+}
+
+const { toy, categories, backHref } = Astro.props;
+
+const inputClass =
+  "min-h-[48px] w-full rounded-lg border-2 border-cream-100 bg-white px-4 text-base text-ink focus-visible:border-primary-500 focus-visible:outline-none";
+const textareaClass =
+  "w-full rounded-lg border-2 border-cream-100 bg-white px-4 py-3 text-base text-ink focus-visible:border-primary-500 focus-visible:outline-none";
+const labelClass = "block text-sm font-semibold text-ink";
+const helpClass = "mt-1 text-sm text-ink-muted";
+---
+
+<form method="post" class="space-y-5 pb-24">
+  {
+    toy?.is_sample && (
+      <Notice type="info">
+        This is one of the sample toys from setup. Feel free to edit it. If you rename it, it'll stop being treated as
+        a sample and stay in your shop for good.
+      </Notice>
+    )
+  }
+
+  <div>
+    <label class={labelClass} for="name">Toy name</label>
+    <input class={inputClass} id="name" name="name" type="text" required value={toy?.name ?? ""} />
+  </div>
+
+  <div>
+    <label class={labelClass} for="slug">Web address</label>
+    <p class={helpClass} id="slug-preview">yoursite.com/shop/<span id="slug-preview-value">{toy?.slug ?? ""}</span></p>
+    <input class={inputClass} id="slug" name="slug" type="text" value={toy?.slug ?? ""} />
+  </div>
+
+  <div>
+    <label class={labelClass} for="category_id">Category</label>
+    <select class={inputClass} id="category_id" name="category_id" required>
+      {categories.map((c) => <option value={c.id} selected={c.id === toy?.category_id}>{c.name}</option>)}
+    </select>
+  </div>
+
+  <ImageUpload name="image_url" value={toy?.image_url ?? null} folder="toys" label="Photo" />
+
+  <div>
+    <label class={labelClass} for="price">Price</label>
+    <p class={helpClass}>Leave as 0 to show "Ask for price" instead of an amount.</p>
+    <div class="relative max-w-[12rem]">
+      <span class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-ink-muted">₦</span>
+      <input class={`${inputClass} pl-8`} id="price" name="price" type="text" inputmode="numeric" value={toy?.price ?? 0} />
+    </div>
+  </div>
+
+  <div>
+    <label class={labelClass} for="age_range">Age range</label>
+    <input class={inputClass} id="age_range" name="age_range" type="text" placeholder="e.g. 3-6 years" required value={toy?.age_range ?? ""} />
+  </div>
+
+  <div>
+    <label class={labelClass} for="description">Description</label>
+    <textarea class={textareaClass} id="description" name="description" rows="4" required>{toy?.description ?? ""}</textarea>
+  </div>
+
+  <div class="flex flex-col gap-3 sm:flex-row sm:gap-8">
+    <label class="flex min-h-[48px] items-center gap-2 text-ink">
+      <input type="hidden" name="in_stock" value="off" />
+      <input type="checkbox" name="in_stock" class="h-5 w-5 rounded border-2 border-cream-100 text-primary-600" checked={toy?.in_stock ?? true} />
+      In stock
+    </label>
+    <label class="flex min-h-[48px] items-center gap-2 text-ink">
+      <input type="hidden" name="featured" value="off" />
+      <input type="checkbox" name="featured" class="h-5 w-5 rounded border-2 border-cream-100 text-primary-600" checked={toy?.featured ?? false} />
+      Featured
+    </label>
+  </div>
+
+  <div class="sticky bottom-0 left-0 right-0 -mx-4 flex items-center justify-between gap-3 border-t border-cream-100 bg-cream-100/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+    <a href={backHref} class="font-semibold text-ink-muted hover:text-ink">Cancel</a>
+    <Button type="submit" variant="primary">Save toy</Button>
+  </div>
+</form>
+
+<script>
+  const nameInput = document.getElementById("name") as HTMLInputElement | null;
+  const slugInput = document.getElementById("slug") as HTMLInputElement | null;
+  const slugPreview = document.getElementById("slug-preview-value");
+  let slugTouched = Boolean(slugInput?.value);
+
+  function slugify(value: string): string {
+    return value
+      .normalize("NFKD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+
+  slugInput?.addEventListener("input", () => {
+    slugTouched = true;
+    if (slugPreview) slugPreview.textContent = slugInput.value;
+  });
+
+  nameInput?.addEventListener("input", () => {
+    if (slugTouched || !slugInput) return;
+    const generated = slugify(nameInput.value);
+    slugInput.value = generated;
+    if (slugPreview) slugPreview.textContent = generated;
+  });
+</script>

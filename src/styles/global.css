@@ -1,0 +1,284 @@
+/* Self-hosted fonts (@fontsource, variable, latin-subset served via unicode-range) */
+@import "@fontsource-variable/baloo-2/wght.css";
+@import "@fontsource-variable/nunito/wght.css";
+
+@import "tailwindcss";
+
+@theme {
+  /* ---- Typography ---- */
+  --font-display: "Baloo 2 Variable", "Baloo 2", ui-rounded, "Segoe UI", sans-serif;
+  --font-body: "Nunito Variable", "Nunito", ui-sans-serif, system-ui, sans-serif;
+
+  /* ---- Neutrals ---- */
+  --color-cream: #fff8ef;
+  --color-cream-100: #fcefdd;
+  --color-cream-600: #8f7d63;
+  --color-ink: #211a26;
+  --color-ink-muted: #55506b;
+
+  /* ---- Primary: brand blue (sampled from public/brand/logo.jpg) ---- */
+  --color-primary-50: #f1f4fa;
+  --color-primary-100: #e3e8f4;
+  --color-primary-200: #c6d1ea;
+  --color-primary-300: #a7b7dd;
+  --color-primary-400: #8198cf;
+  --color-primary-500: #5776bf;
+  --color-primary-600: #405fa7;
+  --color-primary-700: #324b85;
+  --color-primary-800: #263964;
+  --color-primary-900: #1b2846;
+
+  /* ---- Accent: orange (sampled from public/brand/logo.jpg) ---- */
+  --color-orange-50: #fef2e9;
+  --color-orange-100: #fce3cf;
+  --color-orange-200: #f8c8a0;
+  --color-orange-300: #f4a667;
+  --color-orange-400: #f28e3d;
+  --color-orange-500: #e47010;
+  --color-orange-600: #be5d0d;
+  --color-orange-700: #95490a;
+  --color-orange-800: #6c3508;
+  --color-orange-900: #4a2405;
+
+  /* ---- Accent: pink (sampled from public/brand/logo.jpg) ---- */
+  --color-pink-50: #fef1f9;
+  --color-pink-100: #fce3f3;
+  --color-pink-200: #fac7e7;
+  --color-pink-300: #f6a4d8;
+  --color-pink-400: #f277c5;
+  --color-pink-500: #ed4db2;
+  --color-pink-600: #d91592;
+  --color-pink-700: #b21277;
+  --color-pink-800: #830d58;
+  --color-pink-900: #58093b;
+
+  /* ---- Accent: teal ---- */
+  --color-teal-50: #e9fbf8;
+  --color-teal-100: #cff7f0;
+  --color-teal-200: #9ceee0;
+  --color-teal-300: #63dfcc;
+  --color-teal-400: #34c7b2;
+  --color-teal-500: #16a394;
+  --color-teal-600: #0f8478;
+  --color-teal-700: #0c665d;
+  --color-teal-800: #094a43;
+  --color-teal-900: #06332e;
+
+  /* ---- Accent: purple ---- */
+  --color-purple-50: #f4f0fe;
+  --color-purple-100: #e7defd;
+  --color-purple-200: #cdbbfb;
+  --color-purple-300: #ae93f5;
+  --color-purple-400: #8f6beb;
+  --color-purple-500: #7647dd;
+  --color-purple-600: #5f34b8;
+  --color-purple-700: #4a2892;
+  --color-purple-800: #361d6c;
+  --color-purple-900: #24144a;
+
+  /* ---- Accent: sunny yellow ---- */
+  --color-yellow-50: #fffbeb;
+  --color-yellow-100: #fff3c4;
+  --color-yellow-200: #ffe58a;
+  --color-yellow-300: #ffd24d;
+  --color-yellow-400: #ffc01f;
+  --color-yellow-500: #f2a900;
+  --color-yellow-600: #c98600;
+  --color-yellow-700: #9c6700;
+  --color-yellow-800: #714b00;
+  --color-yellow-900: #4d3300;
+
+  /* ---- WhatsApp brand green (button bg only; pairs with --color-ink text) ---- */
+  --color-whatsapp: #25d366;
+  --color-whatsapp-600: #0a7a36;
+
+  /* ---- Radii: large and friendly ---- */
+  --radius-sm: 0.625rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.75rem;
+  --radius-xl: 2.5rem;
+  --radius-pill: 9999px;
+
+  /* ---- Soft, layered shadows (offset + blur, never a flat colored halo) ---- */
+  --shadow-soft: 0 10px 30px -12px rgb(33 26 38 / 0.20), 0 4px 10px -4px rgb(33 26 38 / 0.12);
+  --shadow-float: 0 16px 40px -14px rgb(33 26 38 / 0.28), 0 6px 16px -6px rgb(33 26 38 / 0.16);
+
+  /* ---- Motion: exponential ease-out, no bounce/overshoot ---- */
+  --ease-playful: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html {
+    background-color: var(--color-cream);
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  ::selection {
+    background-color: var(--color-primary-200);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-primary-500);
+    outline-offset: 3px;
+    border-radius: 0.25rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* ---- Decorative balloons/stars/clouds: a slow, barely-noticeable drift ---- */
+  @keyframes decor-float {
+    0%,
+    100% {
+      transform: translateY(0) rotate(0deg);
+    }
+    50% {
+      transform: translateY(-6px) rotate(1.5deg);
+    }
+  }
+
+  .decor-float {
+    animation: decor-float 8s var(--ease-playful) infinite;
+  }
+
+  /* ---- Native <dialog> open/close: fade + slight scale, CSS-only (no JS timing) ----
+     Modern engines animate the exit via `@starting-style` + `allow-discrete` on
+     `display`/`overlay`; unsupported engines just keep the previous instant snap,
+     which is a safe, silent fallback. */
+  dialog.animate-dialog {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+    transition:
+      opacity 200ms var(--ease-playful),
+      transform 200ms var(--ease-playful),
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+  }
+
+  dialog.animate-dialog[open] {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+
+  @starting-style {
+    dialog.animate-dialog[open] {
+      opacity: 0;
+      transform: scale(0.96) translateY(8px);
+    }
+  }
+
+  dialog.animate-dialog::backdrop {
+    opacity: 0;
+    transition:
+      opacity 200ms var(--ease-playful),
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+  }
+
+  dialog.animate-dialog[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    dialog.animate-dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  /* ---- Gallery lightbox slides: crossfade instead of an abrupt swap ---- */
+  .lightbox-slide {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms var(--ease-playful);
+  }
+
+  .lightbox-slide.is-active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* ---- Section reveal on scroll: content is visible by default (no-JS safe);
+     JS only ever arms elements it can also observe and reveal. ---- */
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
+
+  [data-reveal].reveal-armed {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity 500ms var(--ease-playful),
+      transform 500ms var(--ease-playful);
+  }
+
+  [data-reveal].reveal-armed.reveal-visible {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* ---- Open/Closed badge: a very subtle glow pulse, "Open" state only ---- */
+  @keyframes badge-pulse-glow {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgb(22 163 148 / 0.35);
+    }
+    50% {
+      box-shadow: 0 0 0 5px rgb(22 163 148 / 0);
+    }
+  }
+
+  .badge-pulse {
+    animation: badge-pulse-glow 2.8s ease-in-out infinite;
+  }
+
+  /* ---- Gentle entrance for transient confirmations (admin "Saved", flash banner) ---- */
+  @keyframes gentle-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .gentle-in {
+    animation: gentle-in 250ms var(--ease-playful) both;
+  }
+
+  .auto-fade[data-faded="true"] {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 400ms var(--ease-playful);
+  }
+}

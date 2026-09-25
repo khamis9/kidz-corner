@@ -1,0 +1,105 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import PageHeader from "../../components/admin/PageHeader.astro";
+import AdminCard from "../../components/admin/AdminCard.astro";
+import EmptyState from "../../components/ui/EmptyState.astro";
+import Badge from "../../components/ui/Badge.astro";
+import Button from "../../components/ui/Button.astro";
+import { repo } from "../../lib/repo";
+import { setFlash } from "../../lib/admin/flash";
+
+const isProd = import.meta.env.PROD;
+
+function redirect(type: "success" | "error", message: string) {
+  setFlash(Astro.cookies, { type, message }, isProd);
+  return Astro.redirect("/admin/reviews");
+}
+
+const str = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+
+if (Astro.request.method === "POST") {
+  if (!Astro.locals.session) {
+    return Astro.redirect("/admin/login");
+  }
+
+  const form = await Astro.request.formData();
+  const action = str(form, "action");
+  const id = str(form, "id");
+  const reviews = await repo.listReviews();
+  const review = reviews.find((r) => r.id === id);
+
+  if (action === "toggle-published" && review) {
+    await repo.updateReview(id, { is_published: !review.is_published });
+    return redirect("success", "Saved!");
+  }
+
+  return redirect("error", "Something went wrong. That action wasn't recognized.");
+}
+
+const reviews = await repo.listReviews();
+
+function stars(rating: number): string {
+  return "★".repeat(rating) + "☆".repeat(5 - rating);
+}
+---
+
+<AdminLayout title="Reviews">
+  <PageHeader title="Reviews" description="Customer reviews shown on the homepage.">
+    <Button slot="action" href="/admin/reviews/new" variant="primary">+ Add review</Button>
+  </PageHeader>
+
+  {
+    reviews.length === 0 ? (
+      <EmptyState title="No reviews yet" message="Add reviews your customers have actually given you.">
+        <Button href="/admin/reviews/new" variant="primary">
+          + Add your first review
+        </Button>
+      </EmptyState>
+    ) : (
+      <AdminCard padding="sm">
+        <div class="divide-y divide-cream-100">
+          {
+            reviews.map((review) => (
+              <div class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <a href={`/admin/reviews/${review.id}`} class="font-display font-bold text-ink hover:underline">
+                      {review.author}
+                    </a>
+                    {!review.is_published && <Badge variant="yellow">Hidden</Badge>}
+                  </div>
+                  <p class="text-sm text-yellow-600" aria-label={`${review.rating} out of 5 stars`}>
+                    {stars(review.rating)}
+                  </p>
+                  <p class="mt-1 truncate text-sm text-ink-muted">{review.text}</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <form method="post">
+                    <input type="hidden" name="action" value="toggle-published" />
+                    <input type="hidden" name="id" value={review.id} />
+                    <button
+                      type="submit"
+                      class:list={[
+                        "min-h-[40px] rounded-pill border-2 px-3 text-sm font-semibold",
+                        review.is_published ? "border-teal-600 text-teal-700 hover:bg-teal-50" : "border-cream-600 text-ink-muted hover:bg-cream-100",
+                      ]}
+                    >
+                      {review.is_published ? "Published" : "Publish"}
+                    </button>
+                  </form>
+                  <a href={`/admin/reviews/${review.id}`} class="flex min-h-[40px] items-center rounded-pill border-2 border-cream-600 px-3 text-sm font-semibold text-ink hover:bg-cream-100">
+                    Edit
+                  </a>
+                  <a href={`/admin/reviews/${review.id}/delete`} class="flex min-h-[40px] items-center rounded-pill border-2 border-pink-600 px-3 text-sm font-semibold text-pink-700 hover:bg-pink-50">
+                    Delete
+                  </a>
+                </div>
+              </div>
+            ))
+          }
+        </div>
+      </AdminCard>
+    )
+  }
+</AdminLayout>

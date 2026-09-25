@@ -1,0 +1,25 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Container from "../components/ui/Container.astro";
+import Gallery from "../components/Gallery.astro";
+import SectionHeading from "../components/ui/SectionHeading.astro";
+import Star from "../components/ui/decorative/Star.astro";
+import Cloud from "../components/ui/decorative/Cloud.astro";
+import { repo } from "../lib/repo";
+import { GALLERY_TITLE, GALLERY_DESCRIPTION } from "../lib/seo/meta";
+
+const [images, settings] = await Promise.all([repo.listGalleryImages(), repo.getSettings()]);
+---
+
+<BaseLayout title={GALLERY_TITLE} titleIsComplete description={GALLERY_DESCRIPTION}>
+  <Container class="relative overflow-hidden py-16 sm:py-20">
+    <Cloud color="pink" class="absolute left-0 top-6 h-14 w-28 sm:left-8" />
+    <Star color="purple" class="absolute right-6 top-0 h-9 w-9 sm:right-16" />
+
+    <SectionHeading as="h1" eyebrow={settings.tagline} title="Gallery" subtitle="A peek inside Kidz Corner." />
+
+    <div class="mt-10" data-reveal>
+      <Gallery images={images} instagramUrl={settings.instagram_url} />
+    </div>
+  </Container>
+</BaseLayout>

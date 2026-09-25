@@ -1,0 +1,39 @@
+---
+import AdminLayout from "../../../../layouts/AdminLayout.astro";
+import PageHeader from "../../../../components/admin/PageHeader.astro";
+import AdminCard from "../../../../components/admin/AdminCard.astro";
+import Notice from "../../../../components/admin/Notice.astro";
+import Button from "../../../../components/ui/Button.astro";
+import { repo } from "../../../../lib/repo";
+import { setFlash } from "../../../../lib/admin/flash";
+
+const isProd = import.meta.env.PROD;
+const { id } = Astro.params;
+
+const pkg = id ? await repo.getPartyPackage(id) : null;
+if (!pkg) {
+  return Astro.redirect("/admin/packages");
+}
+
+if (Astro.request.method === "POST") {
+  if (!Astro.locals.session) {
+    return Astro.redirect("/admin/login");
+  }
+
+  await repo.deletePartyPackage(pkg.id);
+  setFlash(Astro.cookies, { type: "success", message: `"${pkg.name}" was deleted.` }, isProd);
+  return Astro.redirect("/admin/packages");
+}
+---
+
+<AdminLayout title="Delete Party Package">
+  <PageHeader title="Delete Package" description="This can't be undone." />
+  <AdminCard class="max-w-lg">
+    <p class="font-display text-lg font-bold text-ink">{pkg.name}</p>
+    <Notice type="error" class="mt-4">Are you sure you want to delete this package? This can't be undone.</Notice>
+    <form method="post" class="mt-6 flex items-center justify-end gap-3">
+      <a href="/admin/packages" class="font-semibold text-ink-muted hover:text-ink">Cancel</a>
+      <Button type="submit" variant="secondary">Delete package</Button>
+    </form>
+  </AdminCard>
+</AdminLayout>

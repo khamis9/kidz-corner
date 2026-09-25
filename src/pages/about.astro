@@ -1,0 +1,72 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Container from "../components/ui/Container.astro";
+import Card from "../components/ui/Card.astro";
+import ResponsiveImage from "../components/ui/ResponsiveImage.astro";
+import WhatsAppButton from "../components/ui/WhatsAppButton.astro";
+import SectionHeading from "../components/ui/SectionHeading.astro";
+import TodayHoursSummary from "../components/TodayHoursSummary.astro";
+import Balloon from "../components/ui/decorative/Balloon.astro";
+import Cloud from "../components/ui/decorative/Cloud.astro";
+import { repo } from "../lib/repo";
+import { messages } from "../lib/whatsapp";
+import { isPlaceholder } from "../lib/admin/placeholder";
+import { ABOUT_TITLE, ABOUT_DESCRIPTION } from "../lib/seo/meta";
+
+const settings = await repo.getSettings();
+const highlightTones = ["blue", "orange", "pink", "teal"] as const;
+
+const isProd = import.meta.env.PROD;
+const aboutTextVisible = !isProd || !isPlaceholder(settings.about_text);
+const visibleHighlights = settings.about_highlights.filter((highlight) => !isProd || !isPlaceholder(highlight.text));
+---
+
+<BaseLayout title={ABOUT_TITLE} titleIsComplete description={ABOUT_DESCRIPTION}>
+  <Container class="relative overflow-hidden py-16 sm:py-20">
+    <Balloon color="purple" class="absolute left-4 top-0 h-24 w-16 -rotate-6 sm:left-12" />
+    <Cloud color="teal" class="absolute right-2 top-8 h-12 w-24 sm:right-10" />
+
+    <SectionHeading as="h1" eyebrow="Our Story" title={`About ${settings.business_name}`} />
+
+    <div class:list={["mx-auto mt-10 grid max-w-4xl items-start gap-10", aboutTextVisible && "lg:grid-cols-2"]} data-reveal>
+      <ResponsiveImage
+        src={settings.about_image_url}
+        alt={settings.business_name}
+        width={560}
+        height={420}
+        placeholderColor="purple"
+        class:list={["rounded-md", !aboutTextVisible && "mx-auto max-w-md"]}
+      />
+      {aboutTextVisible && <p class="text-lg leading-relaxed text-ink-muted">{settings.about_text}</p>}
+    </div>
+
+    {
+      visibleHighlights.length > 0 && (
+        <div class="mt-16" data-reveal>
+          <h2 class="text-center font-display text-2xl font-bold text-ink sm:text-3xl">Why Parents Trust Us</h2>
+          <div class="mx-auto mt-8 grid max-w-4xl gap-6 sm:grid-cols-2">
+            {visibleHighlights.map((highlight, index) => (
+              <Card tone={highlightTones[index % highlightTones.length]}>
+                <h3 class="font-display text-lg font-bold text-ink">{highlight.title}</h3>
+                <p class="mt-2 text-ink-muted">{highlight.text}</p>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )
+    }
+
+    <div class="mx-auto mt-16 grid max-w-4xl gap-8 rounded-md bg-primary-50 p-8 sm:p-10 lg:grid-cols-2" data-reveal>
+      <div>
+        <h2 class="font-display text-2xl font-bold text-ink">Opening Hours</h2>
+        <TodayHoursSummary openingHours={settings.opening_hours} class="mt-4" />
+      </div>
+      <div class="flex flex-col justify-center gap-4 text-center lg:text-left">
+        <p class="text-lg text-ink-muted">Have a question about visiting us?</p>
+        <div class="flex justify-center lg:justify-start">
+          <WhatsAppButton message={messages.askQuestion("I'd like to know more about Kidz Corner.")} label="Ask Us on WhatsApp" size="lg" />
+        </div>
+      </div>
+    </div>
+  </Container>
+</BaseLayout>

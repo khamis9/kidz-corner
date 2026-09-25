@@ -1,0 +1,111 @@
+---
+import AdminLayout from "../../../../layouts/AdminLayout.astro";
+import PageHeader from "../../../../components/admin/PageHeader.astro";
+import AdminCard from "../../../../components/admin/AdminCard.astro";
+import Notice from "../../../../components/admin/Notice.astro";
+import Button from "../../../../components/ui/Button.astro";
+import { repo } from "../../../../lib/repo";
+import { setFlash } from "../../../../lib/admin/flash";
+
+const isProd = import.meta.env.PROD;
+const { id } = Astro.params;
+
+const category = id ? await repo.getToyCategory(id) : null;
+if (!category) {
+  return Astro.redirect("/admin/categories");
+}
+
+const allToys = await repo.listToys();
+const affectedToys = allToys.filter((t) => t.category_id === category.id);
+
+const otherCategories = (await repo.listToyCategories())
+  .filter((c) => c.id !== category.id)
+  .sort((a, b) => a.sort_order - b.sort_order);
+
+let reassignError: string | null = null;
+
+if (Astro.request.method === "POST") {
+  if (!Astro.locals.session) {
+    return Astro.redirect("/admin/login");
+  }
+
+  const form = await Astro.request.formData();
+  const action = String(form.get("action") ?? "");
+
+  if (action === "delete") {
+    await repo.deleteToyCategory(category.id);
+    setFlash(Astro.cookies, { type: "success", message: `"${category.name}" was deleted.` }, isProd);
+    return Astro.redirect("/admin/categories");
+  }
+
+  if (action === "reassign-delete") {
+    const reassignTo = String(form.get("reassign_to") ?? "").trim();
+    if (!reassignTo || reassignTo === category.id) {
+      reassignError = "Please choose a different category to move those toys into.";
+    } else {
+      for (const toy of affectedToys) {
+        await repo.updateToy(toy.id, { category_id: reassignTo });
+      }
+      await repo.deleteToyCategory(category.id);
+      setFlash(
+        Astro.cookies,
+        { type: "success", message: `Moved ${affectedToys.length} toy(s) and removed "${category.name}".` },
+        isProd,
+      );
+      return Astro.redirect("/admin/categories");
+    }
+  }
+}
+---
+
+<AdminLayout title="Delete Category">
+  <PageHeader title="Delete Category" description="This can't be undone." />
+  <AdminCard class="max-w-lg">
+    <p class="font-display text-lg font-bold text-ink">{category.name}</p>
+
+    {
+      affectedToys.length === 0 ? (
+        <>
+          <Notice type="error" class="mt-4">
+            Are you sure you want to delete this category? This can't be undone.
+          </Notice>
+          <form method="post" class="mt-6 flex items-center justify-end gap-3">
+            <input type="hidden" name="action" value="delete" />
+            <a href="/admin/categories" class="font-semibold text-ink-muted hover:text-ink">
+              Cancel
+            </a>
+            <Button type="submit" variant="secondary">Delete category</Button>
+          </form>
+        </>
+      ) : (
+        <>
+          <Notice type="error" class="mt-4">
+            "{category.name}" still has {affectedToys.length} toy{affectedToys.length === 1 ? "" : "s"} in it. Choose
+            another category to move {affectedToys.length === 1 ? "it" : "them"} into before deleting this one. This
+            can't be undone.
+          </Notice>
+          {reassignError && <p class="mt-2 text-sm font-semibold text-pink-700">{reassignError}</p>}
+          <form method="post" class="mt-4 flex flex-col gap-3 sm:flex-row">
+            <input type="hidden" name="action" value="reassign-delete" />
+            <select
+              name="reassign_to"
+              class="min-h-[48px] w-full rounded-lg border-2 border-cream-100 bg-white px-4 text-base text-ink focus-visible:border-primary-500 focus-visible:outline-none"
+              required
+            >
+              <option value="">Choose a category…</option>
+              {otherCategories.map((c) => (
+                <option value={c.id}>{c.name}</option>
+              ))}
+            </select>
+            <Button type="submit" variant="secondary">Move toys & delete</Button>
+          </form>
+          <div class="mt-4 flex justify-end">
+            <a href="/admin/categories" class="font-semibold text-ink-muted hover:text-ink">
+              Cancel
+            </a>
+          </div>
+        </>
+      )
+    }
+  </AdminCard>
+</AdminLayout>

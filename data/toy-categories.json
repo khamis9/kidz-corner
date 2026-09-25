@@ -1,0 +1,68 @@
+[
+  {
+    "id": "cat-lego",
+    "name": "LEGO",
+    "slug": "lego",
+    "sort_order": 0
+  },
+  {
+    "id": "cat-dolls",
+    "name": "Dolls",
+    "slug": "dolls",
+    "sort_order": 1
+  },
+  {
+    "id": "cat-cars",
+    "name": "Cars",
+    "slug": "cars",
+    "sort_order": 2
+  },
+  {
+    "id": "cat-action-figures",
+    "name": "Action Figures",
+    "slug": "action-figures",
+    "sort_order": 3
+  },
+  {
+    "id": "cat-educational-toys",
+    "name": "Educational Toys",
+    "slug": "educational-toys",
+    "sort_order": 4
+  },
+  {
+    "id": "cat-baby-toys",
+    "name": "Baby Toys",
+    "slug": "baby-toys",
+    "sort_order": 5
+  },
+  {
+    "id": "cat-outdoor-toys",
+    "name": "Outdoor Toys",
+    "slug": "outdoor-toys",
+    "sort_order": 6
+  },
+  {
+    "id": "cat-board-games",
+    "name": "Board Games",
+    "slug": "board-games",
+    "sort_order": 7
+  },
+  {
+    "id": "cat-building-sets",
+    "name": "Building Sets",
+    "slug": "building-sets",
+    "sort_order": 8
+  },
+  {
+    "id": "cat-pretend-play",
+    "name": "Pretend Play",
+    "slug": "pretend-play",
+    "sort_order": 9
+  },
+  {
+    "id": "cat-arts-crafts",
+    "name": "Arts & Crafts",
+    "slug": "arts-crafts",
+    "sort_order": 10
+  }
+]

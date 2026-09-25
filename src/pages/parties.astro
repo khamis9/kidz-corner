@@ -1,0 +1,103 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Container from "../components/ui/Container.astro";
+import ResponsiveImage from "../components/ui/ResponsiveImage.astro";
+import WhatsAppButton from "../components/ui/WhatsAppButton.astro";
+import Balloon from "../components/ui/decorative/Balloon.astro";
+import PartyPackageCard from "../components/PartyPackageCard.astro";
+import { repo } from "../lib/repo";
+import { messages } from "../lib/whatsapp";
+import { PARTIES_TITLE, PARTIES_DESCRIPTION } from "../lib/seo/meta";
+
+const [packages, galleryImages] = await Promise.all([
+  repo.listPartyPackages(),
+  repo.listGalleryImages(),
+]);
+
+const partyPhotos = galleryImages.filter((img) => img.category === "Birthday Parties").slice(0, 6);
+
+const steps = [
+  { title: "Choose", text: "Pick a date and tell us roughly how many children will attend." },
+  { title: "Message Us on WhatsApp", text: "Send us a message with your preferred date and details." },
+  { title: "We Confirm", text: "Our staff confirm availability and next steps with you." },
+];
+---
+
+<BaseLayout title={PARTIES_TITLE} titleIsComplete description={PARTIES_DESCRIPTION}>
+  <Container class="py-16 sm:py-20">
+    {
+      packages.length > 0 ? (
+        <>
+          <h1 class="text-center font-display text-4xl font-extrabold text-ink sm:text-5xl">Birthday Packages</h1>
+          <p class="mx-auto mt-4 max-w-xl text-center text-lg text-ink-muted">
+            Choose a package below, or ask us to build something custom.
+          </p>
+          <div class="mx-auto mt-12 grid max-w-5xl gap-6 sm:grid-cols-2 lg:grid-cols-3" data-reveal>
+            {packages.map((pkg) => (
+              <PartyPackageCard partyPackage={pkg} />
+            ))}
+          </div>
+        </>
+      ) : (
+        <div class="relative overflow-hidden rounded-xl bg-pink-100 px-6 py-14 text-center sm:px-12">
+          <Balloon color="orange" class="absolute -top-4 left-4 h-24 w-16 -rotate-12 sm:h-32 sm:w-20" />
+          <Balloon color="purple" class="absolute right-4 top-0 h-20 w-14 rotate-12 sm:h-28 sm:w-20" />
+          <h1 class="relative font-display text-4xl font-extrabold text-ink sm:text-5xl">
+            Birthday Packages Available on Request
+          </h1>
+          <p class="relative mx-auto mt-4 max-w-xl text-lg text-ink-muted">
+            Tell us about your celebration and we'll help you plan it. Message us on WhatsApp for
+            packages, dates and pricing.
+          </p>
+          <div class="relative mt-6 flex justify-center">
+            <WhatsAppButton message={messages.bookBirthdayParty()} label="Book a Birthday Party" size="lg" />
+          </div>
+        </div>
+      )
+    }
+
+    <div class="mx-auto mt-16 max-w-4xl" data-reveal>
+      <h2 class="text-center font-display text-2xl font-bold text-ink sm:text-3xl">What We Can Arrange</h2>
+      <p class="mx-auto mt-2 max-w-xl text-center text-ink-muted">
+        Tell us the theme, decorations, food and entertainment you'd like, and we'll let you know what's possible.
+      </p>
+    </div>
+
+    <div class="mx-auto mt-16 max-w-4xl" data-reveal>
+      <h2 class="text-center font-display text-2xl font-bold text-ink sm:text-3xl">How to Book</h2>
+      <ol class="mt-8 grid gap-6 sm:grid-cols-3 text-center">
+        {
+          steps.map((step, index) => (
+            <li>
+              <h3 class="font-display font-bold text-ink">{index + 1}. {step.title}</h3>
+              <p class="mt-1 text-ink-muted">{step.text}</p>
+            </li>
+          ))
+        }
+      </ol>
+      <div class="mt-8 flex justify-center">
+        <WhatsAppButton message={messages.bookBirthdayParty()} label="Book a Birthday Party" size="lg" />
+      </div>
+    </div>
+
+    {
+      partyPhotos.length > 0 && (
+        <div class="mx-auto mt-16 max-w-5xl" data-reveal>
+          <h2 class="text-center font-display text-2xl font-bold text-ink sm:text-3xl">Party Photos</h2>
+          <div class="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3">
+            {partyPhotos.map((img) => (
+              <ResponsiveImage
+                src={img.image_url}
+                alt={img.caption ?? "Birthday party at Kidz Corner"}
+                width={320}
+                height={320}
+                placeholderColor="pink"
+                class="rounded-md"
+              />
+            ))}
+          </div>
+        </div>
+      )
+    }
+  </Container>
+</BaseLayout>

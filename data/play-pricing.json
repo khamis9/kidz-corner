@@ -1,0 +1,74 @@
+[
+  {
+    "id": "pricing-indoor-1h",
+    "group": "Indoor Playground",
+    "group_description": "A safe, fully supervised play area where children can climb, slide, explore, play with toys and burn off energy in a fun, stimulating environment.",
+    "label": "1 hour",
+    "price": 7000,
+    "sort_order": 0
+  },
+  {
+    "id": "pricing-indoor-2h",
+    "group": "Indoor Playground",
+    "group_description": "A safe, fully supervised play area where children can climb, slide, explore, play with toys and burn off energy in a fun, stimulating environment.",
+    "label": "2 hours",
+    "price": 12000,
+    "sort_order": 1
+  },
+  {
+    "id": "pricing-indoor-3h",
+    "group": "Indoor Playground",
+    "group_description": "A safe, fully supervised play area where children can climb, slide, explore, play with toys and burn off energy in a fun, stimulating environment.",
+    "label": "3 hours",
+    "price": 15000,
+    "sort_order": 2
+  },
+  {
+    "id": "pricing-indoor-fullday",
+    "group": "Indoor Playground",
+    "group_description": "A safe, fully supervised play area where children can climb, slide, explore, play with toys and burn off energy in a fun, stimulating environment.",
+    "label": "Full day",
+    "price": 30000,
+    "sort_order": 3
+  },
+  {
+    "id": "pricing-activity-1h",
+    "group": "Activity Room",
+    "group_description": "A guided creative session where children participate in hands-on activities such as painting, slime making, bracelet making, crafts, sensory play and other fun educational experiences.",
+    "label": "1 hour",
+    "price": 10000,
+    "sort_order": 4
+  },
+  {
+    "id": "pricing-activity-2h",
+    "group": "Activity Room",
+    "group_description": "A guided creative session where children participate in hands-on activities such as painting, slime making, bracelet making, crafts, sensory play and other fun educational experiences.",
+    "label": "2+ hours",
+    "price": 19000,
+    "sort_order": 5
+  },
+  {
+    "id": "pricing-package-1",
+    "group": "Packages",
+    "group_description": "Combined activity room and indoor playground packages.",
+    "label": "1 hour activity + 1 hour indoor playground",
+    "price": 17000,
+    "sort_order": 6
+  },
+  {
+    "id": "pricing-package-2",
+    "group": "Packages",
+    "group_description": "Combined activity room and indoor playground packages.",
+    "label": "1 hour mixed",
+    "price": 10000,
+    "sort_order": 7
+  },
+  {
+    "id": "pricing-package-3",
+    "group": "Packages",
+    "group_description": "Combined activity room and indoor playground packages.",
+    "label": "3 hours (activity + playground)",
+    "price": 25000,
+    "sort_order": 8
+  }
+]

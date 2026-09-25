@@ -1,0 +1,25 @@
+---
+interface Props {
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+  class?: string;
+  /** Render the title as the page's own h1 (Display-tier size) instead of a section h2. Defaults to "h2". */
+  as?: "h1" | "h2";
+}
+
+const { eyebrow, title, subtitle, class: className, as: Tag = "h2" } = Astro.props;
+const titleSize = Tag === "h1" ? "text-4xl font-extrabold sm:text-5xl" : "text-3xl font-bold sm:text-4xl";
+---
+
+<div class:list={["mx-auto max-w-2xl text-center", className]}>
+  {
+    eyebrow && (
+      <span class="mb-3 inline-flex items-center gap-2 rounded-pill bg-orange-100 px-4 py-1.5 font-display text-sm font-semibold text-orange-700">
+        {eyebrow}
+      </span>
+    )
+  }
+  <Tag class:list={["text-ink", titleSize]}>{title}</Tag>
+  {subtitle && <p class="mt-4 text-lg text-ink-muted">{subtitle}</p>}
+</div>

@@ -1,0 +1,21 @@
+---
+// A small "Saved" confirmation that eases in and fades itself out after a
+// few seconds, instead of sitting on screen permanently. Opacity-only fade
+// (never removed/collapsed) so it never causes layout shift.
+---
+
+<span class="gentle-in auto-fade inline-flex items-center text-sm font-semibold text-teal-700" data-saved-indicator>
+  &#10003; Saved
+</span>
+
+<script>
+  const indicators = document.querySelectorAll<HTMLElement>("[data-saved-indicator]");
+  indicators.forEach((el) => {
+    setTimeout(() => {
+      // Drop the entrance animation first: its "both" fill-mode otherwise
+      // keeps holding opacity:1 over the fade-out rule below.
+      el.classList.remove("gentle-in");
+      el.dataset.faded = "true";
+    }, 3000);
+  });
+</script>

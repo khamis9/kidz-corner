@@ -1,0 +1,36 @@
+---
+type NoticeType = "success" | "error" | "info";
+
+interface Props {
+  type?: NoticeType;
+  class?: string;
+}
+
+const { type = "info", class: className } = Astro.props;
+
+const styles: Record<NoticeType, string> = {
+  success: "bg-teal-50 text-teal-900 border-teal-200",
+  error: "bg-pink-50 text-pink-900 border-pink-200",
+  info: "bg-primary-50 text-primary-900 border-primary-200",
+};
+---
+
+<div
+  class:list={["gentle-in auto-fade rounded-lg border-2 p-4 text-sm font-semibold", styles[type], className]}
+  role={type === "error" ? "alert" : "status"}
+  data-flash-notice
+>
+  <slot />
+</div>
+
+<script>
+  const notices = document.querySelectorAll<HTMLElement>("[data-flash-notice]");
+  notices.forEach((el) => {
+    setTimeout(() => {
+      // Drop the entrance animation first: its "both" fill-mode otherwise
+      // keeps holding opacity:1 over the fade-out rule below.
+      el.classList.remove("gentle-in");
+      el.dataset.faded = "true";
+    }, 5000);
+  });
+</script>

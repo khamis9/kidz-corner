@@ -1,0 +1,171 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import PageHeader from "../../components/admin/PageHeader.astro";
+import StatCard from "../../components/admin/StatCard.astro";
+import AdminCard from "../../components/admin/AdminCard.astro";
+import { repo } from "../../lib/repo";
+
+const [settings, toys, categories, pricing, packages, events, gallery, reviews] = await Promise.all([
+  repo.getSettings(),
+  repo.listToys(),
+  repo.listToyCategories(),
+  repo.listPlayPricing(),
+  repo.listPartyPackages(),
+  repo.listEvents(),
+  repo.listGalleryImages(),
+  repo.listReviews(),
+]);
+
+const hasPlaceholder = (text: string) => text.includes("[Placeholder");
+const placeholderFound =
+  hasPlaceholder(settings.about_text) ||
+  hasPlaceholder(settings.hero_subtext) ||
+  settings.about_highlights.some((h) => hasPlaceholder(h.title) || hasPlaceholder(h.text));
+
+const sampleToyCount = toys.filter((t) => t.is_sample).length;
+
+type Severity = "required" | "optional" | "info";
+
+interface Check {
+  id: string;
+  label: string;
+  severity: Severity;
+  resolved: boolean;
+  href: string;
+}
+
+const checks: Check[] = [
+  {
+    id: "sample-toys",
+    label:
+      sampleToyCount === 1 ? "1 sample toy is still in the shop" : `${sampleToyCount} sample toys are still in the shop`,
+    severity: "required",
+    resolved: sampleToyCount === 0,
+    href: "/admin/toys?sample=1",
+  },
+  {
+    id: "logo",
+    label: "No logo uploaded yet",
+    severity: "required",
+    resolved: Boolean(settings.logo_url),
+    href: "/admin/settings?open=brand#settings-brand",
+  },
+  {
+    id: "hero-image",
+    label: "No homepage hero image set",
+    severity: "required",
+    resolved: Boolean(settings.hero_image_url),
+    href: "/admin/settings?open=homepage#settings-homepage",
+  },
+  { id: "gallery", label: "No gallery photos added yet", severity: "required", resolved: gallery.length > 0, href: "/admin/gallery" },
+  {
+    id: "reviews",
+    label: "No customer reviews added yet",
+    severity: "required",
+    resolved: reviews.length > 0,
+    href: "/admin/reviews/new",
+  },
+  {
+    id: "placeholder-text",
+    label: "Placeholder text is still showing on the site (About / Home)",
+    severity: "required",
+    resolved: !placeholderFound,
+    href: "/admin/settings",
+  },
+  {
+    id: "email",
+    label: "No contact email set",
+    severity: "required",
+    resolved: Boolean(settings.email),
+    href: "/admin/settings?open=brand#settings-brand",
+  },
+  {
+    id: "maps",
+    label: "No Google Maps embed set",
+    severity: "required",
+    resolved: Boolean(settings.maps_embed_url),
+    href: "/admin/settings?open=location#settings-location",
+  },
+  {
+    id: "social",
+    label: "No Facebook or TikTok linked (optional)",
+    severity: "optional",
+    resolved: Boolean(settings.facebook_url || settings.tiktok_url),
+    href: "/admin/settings?open=social#settings-social",
+  },
+  {
+    id: "packages",
+    label: 'No party packages listed yet, so the site shows "available on request" for now',
+    severity: "info",
+    resolved: packages.length > 0,
+    href: "/admin/packages",
+  },
+  { id: "events", label: "No events listed", severity: "info", resolved: events.length > 0, href: "/admin/events" },
+];
+
+const outstanding = checks.filter((c) => !c.resolved);
+
+const severityOrder: Severity[] = ["required", "optional", "info"];
+const severityHeadings: Record<Severity, string> = {
+  required: "Needs attention",
+  optional: "Optional",
+  info: "Info",
+};
+const severityDot: Record<Severity, string> = {
+  required: "bg-pink-400",
+  optional: "bg-yellow-400",
+  info: "bg-primary-400",
+};
+const groupedOutstanding = severityOrder
+  .map((severity) => ({ severity, items: outstanding.filter((c) => c.severity === severity) }))
+  .filter((group) => group.items.length > 0);
+
+const eventsCheck = checks.find((c) => c.id === "events");
+const galleryCheck = checks.find((c) => c.id === "gallery");
+const reviewsCheck = checks.find((c) => c.id === "reviews");
+---
+
+<AdminLayout title="Dashboard">
+  <PageHeader title="Dashboard" description={`Welcome back. Here's how ${settings.business_name} is looking.`} />
+
+  <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+    <StatCard label="Toys" value={toys.length} href="/admin/toys" />
+    <StatCard label="Categories" value={categories.length} href="/admin/categories" />
+    <StatCard label="Price rows" value={pricing.length} href="/admin/pricing" />
+    <StatCard label="Events" value={events.length} href="/admin/events" severity={eventsCheck?.severity} />
+    <StatCard label="Gallery images" value={gallery.length} href="/admin/gallery" severity={galleryCheck?.severity} />
+    <StatCard label="Reviews" value={reviews.length} href="/admin/reviews" severity={reviewsCheck?.severity} />
+  </div>
+
+  <div class="mt-10 space-y-8">
+    {
+      outstanding.length === 0 ? (
+        <AdminCard class="border-teal-200 bg-teal-50">
+          <p class="font-display font-bold text-teal-900">All good! Nothing outstanding right now.</p>
+        </AdminCard>
+      ) : (
+        groupedOutstanding.map((group) => (
+          <div>
+            <h2 class="flex items-center gap-2 font-display text-xl font-bold text-ink">
+              <span class:list={["h-2.5 w-2.5 rounded-full", severityDot[group.severity]]} aria-hidden="true" />
+              {severityHeadings[group.severity]}
+            </h2>
+            <ul class="mt-4 space-y-2">
+              {group.items.map((check) => (
+                <li>
+                  <a
+                    href={check.href}
+                    class="flex items-center gap-3 rounded-lg border border-cream-100 bg-white p-4 shadow-soft transition-colors hover:border-primary-200"
+                  >
+                    <span class:list={["h-2.5 w-2.5 shrink-0 rounded-full", severityDot[check.severity]]} aria-hidden="true" />
+                    <span class="text-ink">{check.label}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      )
+    }
+  </div>
+</AdminLayout>

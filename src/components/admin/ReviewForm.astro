@@ -1,0 +1,55 @@
+---
+import Button from "../ui/Button.astro";
+import { REVIEW_TEXT_MAX_LENGTH } from "../../lib/admin/review-form";
+import type { Review } from "../../lib/schema";
+
+interface Props {
+  review: Review | null;
+  backHref: string;
+}
+
+const { review, backHref } = Astro.props;
+
+const inputClass =
+  "min-h-[48px] w-full rounded-lg border-2 border-cream-100 bg-white px-4 text-base text-ink focus-visible:border-primary-500 focus-visible:outline-none";
+const textareaClass =
+  "w-full rounded-lg border-2 border-cream-100 bg-white px-4 py-3 text-base text-ink focus-visible:border-primary-500 focus-visible:outline-none";
+const labelClass = "block text-sm font-semibold text-ink";
+const helpClass = "mt-1 text-sm text-ink-muted";
+---
+
+<form method="post" class="space-y-5">
+  <div>
+    <label class={labelClass} for="author">Customer name</label>
+    <input class={inputClass} id="author" name="author" type="text" required value={review?.author ?? ""} />
+  </div>
+
+  <div>
+    <label class={labelClass} for="rating">Rating</label>
+    <select class={inputClass} id="rating" name="rating" required>
+      {[5, 4, 3, 2, 1].map((n) => (
+        <option value={n} selected={review ? review.rating === n : n === 5}>
+          {"★".repeat(n)}
+          {"☆".repeat(5 - n)} ({n} of 5)
+        </option>
+      ))}
+    </select>
+  </div>
+
+  <div>
+    <label class={labelClass} for="text">Review text</label>
+    <p class={helpClass}>Only add reviews customers actually gave you. Max {REVIEW_TEXT_MAX_LENGTH} characters.</p>
+    <textarea class={textareaClass} id="text" name="text" rows="4" required maxlength={REVIEW_TEXT_MAX_LENGTH}>{review?.text ?? ""}</textarea>
+  </div>
+
+  <label class="flex min-h-[48px] items-center gap-2 text-ink">
+    <input type="hidden" name="is_published" value="off" />
+    <input type="checkbox" name="is_published" class="h-5 w-5 rounded border-2 border-cream-100 text-primary-600" checked={review?.is_published ?? true} />
+    Published (visible on the homepage)
+  </label>
+
+  <div class="flex items-center justify-between gap-3 pt-2">
+    <a href={backHref} class="font-semibold text-ink-muted hover:text-ink">Cancel</a>
+    <Button type="submit" variant="primary">Save review</Button>
+  </div>
+</form>

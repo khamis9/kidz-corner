@@ -1,0 +1,168 @@
+---
+import "../../styles/global.css";
+import Button from "../../components/ui/Button.astro";
+import { repo } from "../../lib/repo";
+import { auth, AuthNotConfiguredError } from "../../lib/auth";
+import { SESSION_COOKIE_NAME, sessionCookieOptions } from "../../lib/auth/cookie";
+import { safeNextPath } from "../../lib/admin/middleware-helpers";
+import { clearAttempts, getLockoutRemainingMs, isRateLimited, recordFailedAttempt } from "../../lib/admin/rate-limit";
+
+const settings = await repo.getSettings();
+const isProd = import.meta.env.PROD;
+
+// Already logged in? Middleware already resolved this for us.
+if (Astro.locals.session) {
+  return Astro.redirect(safeNextPath(Astro.url.searchParams.get("next")));
+}
+
+const isConfigured = Boolean(import.meta.env.ADMIN_PASSWORD_HASH && import.meta.env.SESSION_SECRET);
+
+function clientIp(): string {
+  try {
+    return Astro.clientAddress || "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+let errorMessage: string | null = null;
+let lockoutMinutesLeft: number | null = null;
+
+if (isConfigured && Astro.request.method === "POST") {
+  const ip = clientIp();
+
+  if (isRateLimited(ip)) {
+    lockoutMinutesLeft = Math.ceil(getLockoutRemainingMs(ip) / 60000);
+  } else {
+    const form = await Astro.request.formData();
+    const password = String(form.get("password") ?? "");
+
+    try {
+      const session = await auth.verifyLogin({ password });
+      if (session) {
+        clearAttempts(ip);
+        const token = await auth.createSessionToken(session);
+        Astro.cookies.set(SESSION_COOKIE_NAME, token, sessionCookieOptions(isProd));
+        const next = safeNextPath(String(form.get("next") ?? ""));
+        return Astro.redirect(next);
+      }
+      recordFailedAttempt(ip);
+      errorMessage = "Incorrect password. Please try again.";
+    } catch (error) {
+      if (error instanceof AuthNotConfiguredError) {
+        errorMessage = null; // fall through to the setup notice below
+      } else {
+        throw error;
+      }
+    }
+  }
+}
+
+const nextParam = safeNextPath(Astro.url.searchParams.get("next"));
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Admin Login | {settings.business_name}</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" />
+  </head>
+  <body class="flex min-h-screen items-center justify-center bg-cream px-4 py-12 font-body text-ink">
+    <div class="w-full max-w-sm">
+      <div class="flex flex-col items-center text-center">
+        {
+          settings.logo_url ? (
+            <img src={settings.logo_url} alt={settings.business_name} width="64" height="64" class="h-16 w-16 rounded-xl bg-white object-contain p-2 shadow-soft" />
+          ) : (
+            <span class="font-display text-2xl font-extrabold">
+              <span class="text-primary-600">Kidz</span>
+              <span class="text-orange-500">Corner</span>
+            </span>
+          )
+        }
+        <h1 class="mt-4 font-display text-2xl font-extrabold text-ink">Admin Login</h1>
+        <p class="mt-1 text-ink-muted">Sign in to manage {settings.business_name}.</p>
+      </div>
+
+      <div class="mt-8 rounded-lg bg-white p-6 shadow-soft sm:p-8">
+        {
+          !isConfigured ? (
+            <div class="rounded-md bg-yellow-50 p-4 text-sm text-ink">
+              <p class="font-display font-bold text-yellow-800">Admin login isn't set up yet</p>
+              <p class="mt-2">
+                Run <code class="rounded bg-yellow-100 px-1.5 py-0.5 font-mono text-yellow-900">npm run admin:setup</code> in
+                your terminal to create an admin password, then reload this page.
+              </p>
+            </div>
+          ) : lockoutMinutesLeft !== null ? (
+            <div class="rounded-md bg-pink-50 p-4 text-sm text-ink">
+              <p class="font-display font-bold text-pink-800">Too many attempts</p>
+              <p class="mt-2">
+                Please wait about {lockoutMinutesLeft} minute{lockoutMinutesLeft === 1 ? "" : "s"} before trying again.
+              </p>
+            </div>
+          ) : (
+            <form method="post" novalidate>
+              <input type="hidden" name="next" value={nextParam} />
+
+              {errorMessage && (
+                <div class="mb-4 rounded-md bg-pink-50 p-3 text-sm font-semibold text-pink-800" role="alert">
+                  {errorMessage}
+                </div>
+              )}
+
+              <label for="password" class="block text-sm font-semibold text-ink">
+                Password
+              </label>
+              <div class="relative mt-2">
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  required
+                  minlength="1"
+                  class="min-h-[48px] w-full rounded-lg border-2 border-cream-100 bg-white px-4 pr-24 text-ink focus-visible:border-primary-500 focus-visible:outline-none"
+                />
+                <button
+                  type="button"
+                  id="toggle-password"
+                  class="absolute inset-y-0 right-0 flex items-center gap-1 px-4 text-sm font-semibold text-ink-muted hover:text-ink"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" stroke-linejoin="round" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  <span id="toggle-password-label">Show</span>
+                </button>
+              </div>
+
+              <Button type="submit" variant="primary" size="lg" class="mt-6 w-full">
+                Log In
+              </Button>
+            </form>
+          )
+        }
+      </div>
+    </div>
+
+    <script>
+      const toggle = document.getElementById("toggle-password");
+      const toggleLabel = document.getElementById("toggle-password-label");
+      const input = document.getElementById("password") as HTMLInputElement | null;
+      toggle?.addEventListener("click", () => {
+        if (!input) return;
+        const showing = input.type === "text";
+        input.type = showing ? "password" : "text";
+        toggle.setAttribute("aria-pressed", String(!showing));
+        toggle.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+        if (toggleLabel) toggleLabel.textContent = showing ? "Show" : "Hide";
+      });
+    </script>
+  </body>
+</html>

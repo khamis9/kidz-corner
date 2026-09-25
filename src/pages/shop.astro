@@ -1,0 +1,195 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Container from "../components/ui/Container.astro";
+import EmptyState from "../components/ui/EmptyState.astro";
+import WhatsAppButton from "../components/ui/WhatsAppButton.astro";
+import Button from "../components/ui/Button.astro";
+import ToyCard from "../components/ToyCard.astro";
+import Balloon from "../components/ui/decorative/Balloon.astro";
+import Star from "../components/ui/decorative/Star.astro";
+import { repo } from "../lib/repo";
+import { messages } from "../lib/whatsapp";
+import { queryToys, visibleToys } from "../lib/shop";
+import { SHOP_TITLE, SHOP_DESCRIPTION } from "../lib/seo/meta";
+
+const [allToys, categories] = await Promise.all([repo.listToys(), repo.listToyCategories()]);
+const toys = visibleToys(allToys, import.meta.env.PROD);
+
+const currentCategory = Astro.url.searchParams.get("category") || undefined;
+const currentQ = Astro.url.searchParams.get("q") || undefined;
+const currentInStock = Astro.url.searchParams.get("instock") === "1";
+const currentPage = Number(Astro.url.searchParams.get("page")) || 1;
+
+const result = queryToys(toys, categories, {
+  categorySlug: currentCategory,
+  q: currentQ,
+  inStockOnly: currentInStock,
+  page: currentPage,
+});
+
+function shopUrl(opts: {
+  category?: string | null;
+  q?: string | null;
+  instock?: boolean;
+  page?: number;
+}): string {
+  const params = new URLSearchParams();
+  if (opts.category) params.set("category", opts.category);
+  if (opts.q) params.set("q", opts.q);
+  if (opts.instock) params.set("instock", "1");
+  if (opts.page && opts.page > 1) params.set("page", String(opts.page));
+  const qs = params.toString();
+  return `/shop${qs ? `?${qs}` : ""}`;
+}
+
+const catalogIsEmpty = toys.length === 0;
+const noResults = !catalogIsEmpty && result.totalCount === 0;
+---
+
+<BaseLayout title={SHOP_TITLE} titleIsComplete description={SHOP_DESCRIPTION}>
+  <Container class="relative overflow-hidden py-16 sm:py-20">
+    <Balloon color="teal" class="absolute left-6 top-0 h-24 w-16 -rotate-6 sm:left-16" />
+    <Star color="pink" class="absolute right-6 top-4 h-9 w-9 sm:right-16" />
+
+    <h1 class="text-center font-display text-4xl font-extrabold text-ink sm:text-5xl">Toy Shop</h1>
+    <p class="mx-auto mt-4 max-w-xl text-center text-lg text-ink-muted">
+      Browse our toys below, then order on WhatsApp. We'll confirm availability and delivery with
+      you directly. No online payment.
+    </p>
+
+    {
+      catalogIsEmpty ? (
+        <div class="mx-auto mt-12 max-w-lg">
+          <EmptyState
+            title="Our toy catalog is coming soon"
+            message="Ask us on WhatsApp about what's in stock today."
+          >
+            <WhatsAppButton
+              message={messages.askQuestion("What toys do you have in stock right now?")}
+              label="Ask on WhatsApp"
+            />
+          </EmptyState>
+        </div>
+      ) : (
+        <>
+          <div class="mt-10 -mx-4 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
+            <a
+              href={shopUrl({ q: currentQ, instock: currentInStock })}
+              aria-current={!currentCategory ? "true" : undefined}
+              class:list={[
+                "flex min-h-[48px] shrink-0 items-center whitespace-nowrap rounded-pill px-4 font-display text-sm font-semibold transition-colors",
+                !currentCategory ? "bg-primary-600 text-white" : "bg-white text-ink hover:bg-primary-50",
+              ]}
+            >
+              All
+            </a>
+            {categories.map((category) => (
+              <a
+                href={shopUrl({ category: category.slug, q: currentQ, instock: currentInStock })}
+                aria-current={currentCategory === category.slug ? "true" : undefined}
+                class:list={[
+                  "flex min-h-[48px] shrink-0 items-center whitespace-nowrap rounded-pill px-4 font-display text-sm font-semibold transition-colors",
+                  currentCategory === category.slug
+                    ? "bg-primary-600 text-white"
+                    : "bg-white text-ink hover:bg-primary-50",
+                ]}
+              >
+                {category.name}
+              </a>
+            ))}
+          </div>
+
+          <form method="get" action="/shop" class="mx-auto mt-6 flex max-w-2xl flex-wrap items-center gap-3">
+            {currentCategory && <input type="hidden" name="category" value={currentCategory} />}
+            <label class="sr-only" for="toy-search">
+              Search toys
+            </label>
+            <input
+              id="toy-search"
+              type="search"
+              name="q"
+              value={currentQ ?? ""}
+              placeholder="Search toys by name…"
+              class="min-h-[48px] flex-1 rounded-pill border-2 border-cream-100 bg-white px-4 text-ink placeholder:text-ink-muted focus-visible:border-primary-500 focus-visible:outline-none"
+            />
+            <label class="flex min-h-[48px] cursor-pointer items-center gap-2 rounded-pill bg-white px-4 font-semibold text-ink shadow-soft">
+              <input type="checkbox" name="instock" value="1" checked={currentInStock} class="h-5 w-5 accent-primary-600" />
+              In stock only
+            </label>
+            <Button type="submit" variant="primary">
+              Search
+            </Button>
+          </form>
+
+          {noResults ? (
+            <div class="mx-auto mt-12 max-w-lg">
+              <EmptyState
+                title="No toys match your search"
+                message="Try a different search term, or clear your filters to see everything."
+              >
+                <a href="/shop" class="font-display font-semibold text-primary-700 underline underline-offset-4">
+                  Clear filters
+                </a>
+              </EmptyState>
+            </div>
+          ) : (
+            <>
+              <div class="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4" data-reveal>
+                {result.items.map((toy) => (
+                  <ToyCard toy={toy} />
+                ))}
+              </div>
+
+              {result.totalPages > 1 && (
+                <nav aria-label="Toy shop pages" class="mt-10 flex items-center justify-center gap-4">
+                  {result.page > 1 ? (
+                    <a
+                      href={shopUrl({ category: currentCategory, q: currentQ, instock: currentInStock, page: result.page - 1 })}
+                      class="rounded-pill bg-white px-5 py-2.5 font-display font-semibold text-ink shadow-soft hover:bg-primary-50"
+                    >
+                      ← Previous
+                    </a>
+                  ) : (
+                    <span class="rounded-pill bg-white px-5 py-2.5 font-display font-semibold text-ink-muted opacity-50">
+                      ← Previous
+                    </span>
+                  )}
+                  <span class="text-sm font-semibold text-ink-muted">
+                    Page {result.page} of {result.totalPages}
+                  </span>
+                  {result.page < result.totalPages ? (
+                    <a
+                      href={shopUrl({ category: currentCategory, q: currentQ, instock: currentInStock, page: result.page + 1 })}
+                      class="rounded-pill bg-white px-5 py-2.5 font-display font-semibold text-ink shadow-soft hover:bg-primary-50"
+                    >
+                      Next →
+                    </a>
+                  ) : (
+                    <span class="rounded-pill bg-white px-5 py-2.5 font-display font-semibold text-ink-muted opacity-50">
+                      Next →
+                    </span>
+                  )}
+                </nav>
+              )}
+            </>
+          )}
+        </>
+      )
+    }
+
+    {
+      !catalogIsEmpty && (
+        <div class="mx-auto mt-16 max-w-2xl rounded-md bg-primary-50 px-6 py-10 text-center">
+          <h2 class="font-display text-xl font-bold text-ink">Ask Us About a Toy</h2>
+          <p class="mt-2 text-ink-muted">Ask us on WhatsApp. We're happy to help you find the right one.</p>
+          <div class="mt-4 flex justify-center">
+            <WhatsAppButton
+              message={messages.askQuestion("I'm looking for a specific toy. Do you have it in stock?")}
+              label="Ask on WhatsApp"
+            />
+          </div>
+        </div>
+      )
+    }
+  </Container>
+</BaseLayout>

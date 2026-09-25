@@ -1,0 +1,42 @@
+---
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import PageHeader from "../../../components/admin/PageHeader.astro";
+import AdminCard from "../../../components/admin/AdminCard.astro";
+import ReviewForm from "../../../components/admin/ReviewForm.astro";
+import { repo } from "../../../lib/repo";
+import { setFlash } from "../../../lib/admin/flash";
+import { parseReviewForm } from "../../../lib/admin/review-form";
+
+const isProd = import.meta.env.PROD;
+const { id } = Astro.params;
+
+const review = id ? await repo.getReview(id) : null;
+if (!review) {
+  return Astro.redirect("/admin/reviews");
+}
+
+if (Astro.request.method === "POST") {
+  if (!Astro.locals.session) {
+    return Astro.redirect("/admin/login");
+  }
+
+  const form = await Astro.request.formData();
+  const result = parseReviewForm(form);
+
+  if (!result.ok || !result.data) {
+    setFlash(Astro.cookies, { type: "error", message: result.error ?? "Something went wrong." }, isProd);
+    return Astro.redirect(`/admin/reviews/${review.id}`);
+  }
+
+  await repo.updateReview(review.id, result.data);
+  setFlash(Astro.cookies, { type: "success", message: "Saved!" }, isProd);
+  return Astro.redirect("/admin/reviews");
+}
+---
+
+<AdminLayout title="Edit Review">
+  <PageHeader title={`Edit review by ${review.author}`} description="Update this review." />
+  <AdminCard>
+    <ReviewForm review={review} backHref="/admin/reviews" />
+  </AdminCard>
+</AdminLayout>

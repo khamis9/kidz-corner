@@ -1,0 +1,41 @@
+---
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import PageHeader from "../../../components/admin/PageHeader.astro";
+import AdminCard from "../../../components/admin/AdminCard.astro";
+import ToyForm from "../../../components/admin/ToyForm.astro";
+import { repo } from "../../../lib/repo";
+import { setFlash } from "../../../lib/admin/flash";
+import { parseToyForm } from "../../../lib/admin/toy-form";
+
+const isProd = import.meta.env.PROD;
+
+if (Astro.request.method === "POST") {
+  if (!Astro.locals.session) {
+    return Astro.redirect("/admin/login");
+  }
+
+  const form = await Astro.request.formData();
+  const existingToys = await repo.listToys();
+  const result = parseToyForm(form, existingToys.map((t) => t.slug));
+
+  if (!result.ok || !result.data) {
+    setFlash(Astro.cookies, { type: "error", message: result.error ?? "Something went wrong." }, isProd);
+    return Astro.redirect("/admin/toys/new");
+  }
+
+  const maxOrder = existingToys.length > 0 ? Math.max(...existingToys.map((t) => t.sort_order)) : -1;
+  await repo.createToy({ ...result.data, is_sample: false, sort_order: maxOrder + 1 });
+  setFlash(Astro.cookies, { type: "success", message: "Toy added!" }, isProd);
+  return Astro.redirect("/admin/toys");
+}
+
+const categories = await repo.listToyCategories();
+const sortedCategories = categories.slice().sort((a, b) => a.sort_order - b.sort_order);
+---
+
+<AdminLayout title="Add Toy">
+  <PageHeader title="Add Toy" description="Add a new toy to the shop." />
+  <AdminCard>
+    <ToyForm toy={null} categories={sortedCategories} backHref="/admin/toys" />
+  </AdminCard>
+</AdminLayout>

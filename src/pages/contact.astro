@@ -1,0 +1,137 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Container from "../components/ui/Container.astro";
+import Card from "../components/ui/Card.astro";
+import Badge from "../components/ui/Badge.astro";
+import Button from "../components/ui/Button.astro";
+import WhatsAppButton from "../components/ui/WhatsAppButton.astro";
+import OpeningHoursTable from "../components/OpeningHoursTable.astro";
+import Star from "../components/ui/decorative/Star.astro";
+import Cloud from "../components/ui/decorative/Cloud.astro";
+import { repo } from "../lib/repo";
+import { messages } from "../lib/whatsapp";
+import { isOpenNow } from "../lib/hours";
+import { buildDirectionsUrl } from "../lib/admin/directions";
+import { CONTACT_TITLE, CONTACT_DESCRIPTION } from "../lib/seo/meta";
+import { buildLocalBusinessSchema } from "../lib/seo/json-ld";
+
+const settings = await repo.getSettings();
+const openNow = isOpenNow(settings.opening_hours);
+const directionsUrl = buildDirectionsUrl(settings);
+const localBusinessSchema = buildLocalBusinessSchema(settings, CONTACT_DESCRIPTION);
+
+const socialLinks = [
+  { url: settings.instagram_url, label: "Instagram" },
+  { url: settings.facebook_url, label: "Facebook" },
+  { url: settings.tiktok_url, label: "TikTok" },
+].filter((link): link is { url: string; label: string } => Boolean(link.url));
+---
+
+<BaseLayout title={CONTACT_TITLE} titleIsComplete description={CONTACT_DESCRIPTION} jsonLd={localBusinessSchema}>
+  <Container class="relative overflow-hidden py-16 sm:py-20">
+    <Star color="orange" class="absolute left-6 top-2 h-9 w-9 sm:left-16" />
+    <Cloud color="blue" class="absolute right-0 top-8 h-12 w-24 sm:right-10" />
+
+    <h1 class="text-center font-display text-4xl font-extrabold text-ink sm:text-5xl">Contact Us</h1>
+    <p class="mx-auto mt-4 max-w-xl text-center text-lg text-ink-muted">
+      For questions, bookings or just to say hi, reach us any of these ways.
+    </p>
+
+    <div class="mt-10 flex justify-center">
+      <WhatsAppButton message={messages.bookNow()} label="Chat on WhatsApp" size="lg" />
+    </div>
+
+    <div class="mx-auto mt-12 grid max-w-4xl gap-6 lg:grid-cols-2" data-reveal>
+      <Card>
+        <Badge variant={openNow ? "teal" : "pink"} pulse={openNow}>{openNow ? "Open now" : "Closed now"}</Badge>
+
+        <dl class="mt-4 space-y-4">
+          <div>
+            <dt class="text-sm font-semibold text-ink-muted">Phone</dt>
+            <dd class="mt-0.5">
+              <a href={`tel:${settings.phone.replace(/\s+/g, "")}`} class="-my-3 inline-flex min-h-[48px] items-center py-3 font-display font-semibold text-primary-700 underline underline-offset-4">
+                {settings.phone}
+              </a>
+            </dd>
+          </div>
+
+          {
+            settings.email && (
+              <div>
+                <dt class="text-sm font-semibold text-ink-muted">Email</dt>
+                <dd class="mt-0.5">
+                  <a href={`mailto:${settings.email}`} class="font-display font-semibold text-primary-700 underline underline-offset-4">
+                    {settings.email}
+                  </a>
+                </dd>
+              </div>
+            )
+          }
+
+          {
+            settings.landmarks && (
+              <div>
+                <dt class="text-sm font-semibold text-ink-muted">Landmarks</dt>
+                <dd class="mt-0.5 text-ink">{settings.landmarks}</dd>
+              </div>
+            )
+          }
+
+          {
+            settings.parking_info && (
+              <div>
+                <dt class="text-sm font-semibold text-ink-muted">Parking</dt>
+                <dd class="mt-0.5 text-ink">{settings.parking_info}</dd>
+              </div>
+            )
+          }
+        </dl>
+
+        {
+          socialLinks.length > 0 && (
+            <div class="mt-6 flex flex-wrap gap-3">
+              {socialLinks.map((link) => (
+                <Button href={link.url} target="_blank" rel="noopener noreferrer" variant="outline" size="md">
+                  {link.label}
+                </Button>
+              ))}
+            </div>
+          )
+        }
+      </Card>
+
+      <Card tone="teal">
+        <h2 class="font-display text-xl font-bold text-ink">Opening Hours</h2>
+        <OpeningHoursTable openingHours={settings.opening_hours} class="mt-4" />
+      </Card>
+    </div>
+
+    <div class="mx-auto mt-12 max-w-4xl" data-reveal>
+      <p class="text-center text-lg text-ink">{settings.address}</p>
+      {
+        settings.maps_embed_url ? (
+          <div class="mt-4 flex flex-col items-center gap-4">
+            <div class="w-full overflow-hidden rounded-md shadow-soft">
+              <iframe
+                src={settings.maps_embed_url}
+                title={`Map showing ${settings.business_name}`}
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade"
+                class="h-80 w-full sm:h-96"
+              />
+            </div>
+            <Button href={directionsUrl} target="_blank" rel="noopener noreferrer" variant="primary" size="lg">
+              Get Directions
+            </Button>
+          </div>
+        ) : (
+          <div class="mt-4 flex flex-col items-center gap-4 rounded-md bg-primary-50 px-6 py-12 text-center">
+            <Button href={directionsUrl} target="_blank" variant="primary" size="lg">
+              Get Directions
+            </Button>
+          </div>
+        )
+      }
+    </div>
+  </Container>
+</BaseLayout>

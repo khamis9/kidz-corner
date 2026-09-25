@@ -1,0 +1,172 @@
+---
+import "../styles/global.css";
+import AdminNav from "../components/admin/AdminNav.astro";
+import Notice from "../components/admin/Notice.astro";
+import { adminIcons } from "../components/admin/icons";
+import { repo } from "../lib/repo";
+import { readAndClearFlash } from "../lib/admin/flash";
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description } = Astro.props;
+
+const settings = await repo.getSettings();
+const currentPath = Astro.url.pathname;
+const flash = readAndClearFlash(Astro.cookies);
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} | Admin</title>
+    {description && <meta name="description" content={description} />}
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" />
+  </head>
+  <body class="min-h-screen bg-cream-100 font-body text-ink">
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-pill focus:bg-primary-600 focus:px-6 focus:py-3 focus:text-white focus:shadow-float"
+    >
+      Skip to content
+    </a>
+
+    <!-- Desktop sidebar -->
+    <aside class="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-cream-100 bg-white p-4 lg:flex">
+      <a href="/admin" class="flex min-h-[48px] items-center gap-2 rounded-pill px-2 py-1">
+        {
+          settings.logo_url ? (
+            <img src={settings.logo_url} alt={settings.business_name} width="32" height="32" class="h-8 w-8 rounded-md bg-white object-contain" />
+          ) : (
+            <span class="font-display text-xl font-extrabold">
+              <span class="text-primary-600">Kidz</span>
+              <span class="text-orange-500">Corner</span>
+            </span>
+          )
+        }
+        <span class="font-display text-sm font-bold text-ink-muted">Admin</span>
+      </a>
+
+      <div class="mt-6 flex-1 overflow-y-auto">
+        <AdminNav currentPath={currentPath} variant="sidebar" />
+      </div>
+    </aside>
+
+    <!-- Mobile top bar -->
+    <header class="sticky top-0 z-40 flex items-center justify-between border-b border-cream-100 bg-white px-4 py-3 lg:hidden">
+      <a href="/admin" class="flex min-h-[48px] min-w-[48px] items-center justify-center gap-2" aria-label="Admin dashboard">
+        {
+          settings.logo_url ? (
+            <img src={settings.logo_url} alt="" width="32" height="32" class="h-8 w-8 rounded-md bg-white object-contain" />
+          ) : (
+            <span class="font-display text-xl font-extrabold">
+              <span class="text-primary-600">Kidz</span>
+              <span class="text-orange-500">Corner</span>
+            </span>
+          )
+        }
+      </a>
+      <h1 class="font-display text-xl font-bold text-ink">{title}</h1>
+      <button
+        type="button"
+        id="admin-menu-toggle"
+        class="flex h-12 w-12 items-center justify-center rounded-full text-ink hover:bg-cream-100"
+        aria-expanded="false"
+        aria-controls="admin-mobile-menu"
+        aria-label="Open menu"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" set:html={adminIcons.menu} />
+      </button>
+    </header>
+
+    <dialog id="admin-mobile-menu" class="admin-mobile-menu animate-dialog" aria-label="Admin menu">
+      <div class="flex items-center justify-between border-b border-cream-100 p-4">
+        <span class="font-display text-xl font-extrabold">
+          <span class="text-primary-600">Kidz</span><span class="text-orange-500">Corner</span>
+          <span class="ml-1 text-ink-muted">Admin</span>
+        </span>
+        <button
+          type="button"
+          id="admin-menu-close"
+          class="flex h-12 w-12 items-center justify-center rounded-full text-ink hover:bg-cream-100"
+          aria-label="Close menu"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" set:html={adminIcons.close} />
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-4">
+        <AdminNav currentPath={currentPath} variant="mobile" />
+      </div>
+    </dialog>
+
+    <main id="main-content" class="px-4 py-8 sm:px-6 lg:ml-64 lg:px-10 lg:py-10">
+      <div class="mx-auto max-w-5xl">
+        {flash && <Notice type={flash.type} class="mb-6">{flash.message}</Notice>}
+        <slot />
+      </div>
+    </main>
+
+    <script>
+      const toggleButton = document.getElementById("admin-menu-toggle");
+      const closeButton = document.getElementById("admin-menu-close");
+      const dialog = document.getElementById("admin-mobile-menu") as HTMLDialogElement | null;
+
+      if (toggleButton && closeButton && dialog) {
+        const openMenu = () => {
+          dialog.showModal();
+          toggleButton.setAttribute("aria-expanded", "true");
+        };
+        const closeMenu = () => dialog.close();
+
+        toggleButton.addEventListener("click", openMenu);
+        closeButton.addEventListener("click", closeMenu);
+
+        dialog.addEventListener("close", () => {
+          toggleButton.setAttribute("aria-expanded", "false");
+          toggleButton.focus();
+        });
+
+        dialog.addEventListener("click", (event) => {
+          if (event.target === dialog) closeMenu();
+        });
+
+        const desktopQuery = window.matchMedia("(min-width: 64rem)");
+        desktopQuery.addEventListener("change", (event) => {
+          if (event.matches && dialog.open) closeMenu();
+        });
+      }
+    </script>
+  </body>
+</html>
+
+<style>
+  .admin-mobile-menu {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+  }
+
+  .admin-mobile-menu::backdrop {
+    background-color: rgb(33 26 38 / 0.4);
+  }
+
+  .admin-mobile-menu:not([open]) {
+    display: none;
+  }
+</style>

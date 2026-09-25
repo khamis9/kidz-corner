@@ -1,0 +1,423 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import PageHeader from "../../components/admin/PageHeader.astro";
+import AdminCard from "../../components/admin/AdminCard.astro";
+import EmptyState from "../../components/ui/EmptyState.astro";
+import Badge from "../../components/ui/Badge.astro";
+import Button from "../../components/ui/Button.astro";
+import ResponsiveImage from "../../components/ui/ResponsiveImage.astro";
+import { repo } from "../../lib/repo";
+import { setFlash } from "../../lib/admin/flash";
+import { processAndStoreImage } from "../../lib/admin/process-upload";
+import { normalizeGalleryCategory } from "../../lib/admin/gallery-category";
+
+const isProd = import.meta.env.PROD;
+const PAGE_SIZE = 24;
+const MAX_BATCH = 20;
+const SUGGESTED_CATEGORIES = ["Birthday Parties", "Playground", "Activities", "Toys", "Events"];
+
+function currentQuery(): string {
+  const params = new URLSearchParams(Astro.url.search);
+  return params.toString() ? `?${params.toString()}` : "";
+}
+
+function redirect(type: "success" | "error", message: string) {
+  setFlash(Astro.cookies, { type, message }, isProd);
+  return Astro.redirect(`/admin/gallery${currentQuery()}`);
+}
+
+const str = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+
+if (Astro.request.method === "POST") {
+  if (!Astro.locals.session) {
+    return Astro.redirect("/admin/login");
+  }
+
+  const form = await Astro.request.formData();
+  const action = str(form, "action");
+  const existing = await repo.listGalleryImages();
+  const usedCategories = [...new Set(existing.map((g) => g.category).filter((c): c is string => Boolean(c)))];
+  const categoryPool = [...new Set([...usedCategories, ...SUGGESTED_CATEGORIES])];
+  const category = normalizeGalleryCategory(str(form, "category"), categoryPool);
+
+  if (action === "upload-photos") {
+    const files = form.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+    if (files.length === 0) {
+      return redirect("error", "Please choose at least one photo.");
+    }
+    if (files.length > MAX_BATCH) {
+      return redirect("error", `Please upload at most ${MAX_BATCH} photos at once.`);
+    }
+
+    let nextOrder = existing.length > 0 ? Math.max(...existing.map((g) => g.sort_order)) + 1 : 0;
+    const failures: string[] = [];
+    let successCount = 0;
+
+    for (const file of files) {
+      const buffer = Buffer.from(await file.arrayBuffer());
+      const result = await processAndStoreImage(buffer, "gallery");
+      if (!result.ok || !result.url) {
+        failures.push(`${file.name || "photo"}: ${result.error ?? "upload failed"}`);
+        continue;
+      }
+      await repo.createGalleryImage({ image_url: result.url, caption: null, category, sort_order: nextOrder });
+      nextOrder += 1;
+      successCount += 1;
+    }
+
+    if (successCount === 0) {
+      return redirect("error", `None of the photos could be uploaded. ${failures[0] ?? ""}`);
+    }
+    const message =
+      failures.length > 0
+        ? `Added ${successCount} photo(s). ${failures.length} failed: ${failures.join("; ")}`
+        : `Added ${successCount} photo(s).`;
+    return redirect("success", message);
+  }
+
+  if (action === "create-from-urls") {
+    const urls = form.getAll("urls").map(String).filter(Boolean);
+    if (urls.length === 0) {
+      return redirect("error", "No photos to add.");
+    }
+    let nextOrder = existing.length > 0 ? Math.max(...existing.map((g) => g.sort_order)) + 1 : 0;
+    for (const url of urls) {
+      await repo.createGalleryImage({ image_url: url, caption: null, category, sort_order: nextOrder });
+      nextOrder += 1;
+    }
+    return redirect("success", `Added ${urls.length} photo(s).`);
+  }
+
+  if (action === "move") {
+    const id = str(form, "id");
+    const direction = str(form, "direction");
+    const sorted = existing.slice().sort((a, b) => a.sort_order - b.sort_order);
+    const index = sorted.findIndex((g) => g.id === id);
+    const swapIndex = direction === "up" ? index - 1 : index + 1;
+    if (index === -1 || swapIndex < 0 || swapIndex >= sorted.length) return redirect("success", "Saved!");
+    [sorted[index], sorted[swapIndex]] = [sorted[swapIndex], sorted[index]];
+    await repo.reorderGalleryImages(sorted.map((g) => g.id));
+    return redirect("success", "Saved!");
+  }
+
+  return redirect("error", "Something went wrong. That action wasn't recognized.");
+}
+
+const allImages = await repo.listGalleryImages();
+const usedCategories = [...new Set(allImages.map((g) => g.category).filter((c): c is string => Boolean(c)))].sort();
+const suggestedCategories = [...new Set([...usedCategories, ...SUGGESTED_CATEGORIES])].sort();
+
+const categoryFilter = Astro.url.searchParams.get("category") ?? "";
+const page = Math.max(1, Number(Astro.url.searchParams.get("page") ?? "1") || 1);
+
+const sorted = allImages.slice().sort((a, b) => a.sort_order - b.sort_order);
+const filtered = categoryFilter ? sorted.filter((g) => g.category === categoryFilter) : sorted;
+
+const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+const safePage = Math.min(page, totalPages);
+const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+function pageHref(targetPage: number): string {
+  const params = new URLSearchParams(Astro.url.search);
+  params.set("page", String(targetPage));
+  return `/admin/gallery?${params.toString()}`;
+}
+
+const inputClass =
+  "min-h-[48px] w-full rounded-lg border-2 border-cream-100 bg-white px-4 text-base text-ink focus-visible:border-primary-500 focus-visible:outline-none";
+const labelClass = "block text-sm font-semibold text-ink";
+---
+
+<AdminLayout title="Gallery">
+  <PageHeader title="Gallery" description="Photos shown on the public Gallery page." />
+
+  <AdminCard class="mb-6">
+    <h2 class="font-display text-lg font-bold text-ink">Upload photos</h2>
+    <p class="mt-1 text-sm text-ink-muted">
+      Choose one or more photos from your phone. Add a category first if these all belong together, for example
+      "Birthday Parties" so they show up on the Parties page too.
+    </p>
+
+    <form method="post" enctype="multipart/form-data" id="gallery-upload-form" class="mt-4 space-y-4">
+      <input type="hidden" name="action" value="upload-photos" />
+
+      <div>
+        <label class={labelClass} for="upload-category">Category (optional)</label>
+        <input class={inputClass} id="upload-category" name="category" type="text" list="gallery-category-suggestions" placeholder="e.g. Birthday Parties" />
+        <datalist id="gallery-category-suggestions">
+          {suggestedCategories.map((c) => <option value={c} />)}
+        </datalist>
+      </div>
+
+      <div>
+        <label class={labelClass} for="gallery-photos-input">Photos</label>
+        <p class="mt-1 text-sm text-ink-muted">You can select several at once. Up to {MAX_BATCH} per upload.</p>
+        <input
+          class="mt-2 block w-full text-ink file:mr-4 file:min-h-[48px] file:rounded-pill file:border-0 file:bg-primary-600 file:px-5 file:font-display file:font-semibold file:text-white"
+          id="gallery-photos-input"
+          name="photos"
+          type="file"
+          accept="image/*"
+          multiple
+        />
+      </div>
+
+      <ul id="gallery-upload-status" class="hidden space-y-1 text-sm" aria-live="polite"></ul>
+
+      <div class="flex items-center gap-3">
+        <button
+          type="submit"
+          id="gallery-upload-submit"
+          class="min-h-[48px] rounded-pill bg-primary-600 px-6 font-display font-semibold text-white shadow-soft hover:bg-primary-700"
+        >
+          Upload photos
+        </button>
+      </div>
+    </form>
+  </AdminCard>
+
+  {
+    usedCategories.length > 0 && (
+      <div class="mb-6 flex flex-wrap gap-2">
+        <a
+          href="/admin/gallery"
+          class:list={[
+            "flex min-h-[48px] items-center rounded-pill px-4 font-display text-sm font-semibold",
+            !categoryFilter ? "bg-primary-600 text-white" : "bg-white text-ink hover:bg-primary-50",
+          ]}
+        >
+          All
+        </a>
+        {usedCategories.map((c) => (
+          <a
+            href={`/admin/gallery?category=${encodeURIComponent(c)}`}
+            class:list={[
+              "flex min-h-[48px] items-center rounded-pill px-4 font-display text-sm font-semibold",
+              categoryFilter === c ? "bg-primary-600 text-white" : "bg-white text-ink hover:bg-primary-50",
+            ]}
+          >
+            {c}
+          </a>
+        ))}
+      </div>
+    )
+  }
+
+  {
+    allImages.length === 0 ? (
+      <EmptyState title="No photos yet" message="Upload your first photos above to show them on the Gallery page." />
+    ) : pageItems.length === 0 ? (
+      <EmptyState title="No photos in this category" message="Try a different category, or upload some new photos." />
+    ) : (
+      <>
+        <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          {pageItems.map((img, index) => (
+            <div class="overflow-hidden rounded-lg bg-white shadow-soft">
+              <ResponsiveImage src={img.image_url} alt={img.caption ?? ""} width={320} height={320} placeholderColor="pink" />
+              <div class="p-3">
+                {img.category && (
+                  <Badge variant="pink" class="mb-1">
+                    {img.category}
+                  </Badge>
+                )}
+                <p class="truncate text-sm text-ink-muted">{img.caption || "No caption"}</p>
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  <form method="post">
+                    <input type="hidden" name="action" value="move" />
+                    <input type="hidden" name="id" value={img.id} />
+                    <input type="hidden" name="direction" value="up" />
+                    <button
+                      type="submit"
+                      disabled={index === 0 && safePage === 1}
+                      class="flex min-h-[48px] items-center gap-1 whitespace-nowrap rounded-pill border-2 border-cream-600 px-2.5 text-xs font-semibold text-ink hover:bg-cream-100 disabled:opacity-40"
+                      aria-label="Move photo up"
+                    >
+                      <span aria-hidden="true">↑</span> Move up
+                    </button>
+                  </form>
+                  <form method="post">
+                    <input type="hidden" name="action" value="move" />
+                    <input type="hidden" name="id" value={img.id} />
+                    <input type="hidden" name="direction" value="down" />
+                    <button
+                      type="submit"
+                      disabled={index === pageItems.length - 1 && safePage === totalPages}
+                      class="flex min-h-[48px] items-center gap-1 whitespace-nowrap rounded-pill border-2 border-cream-600 px-2.5 text-xs font-semibold text-ink hover:bg-cream-100 disabled:opacity-40"
+                      aria-label="Move photo down"
+                    >
+                      <span aria-hidden="true">↓</span> Move down
+                    </button>
+                  </form>
+                  <a href={`/admin/gallery/${img.id}`} class="flex h-9 items-center rounded-full border-2 border-cream-600 px-3 text-sm font-semibold text-ink hover:bg-cream-100">
+                    Edit
+                  </a>
+                  <a href={`/admin/gallery/${img.id}/delete${currentQuery()}`} class="flex min-h-[48px] items-center rounded-full border-2 border-pink-600 px-3 text-sm font-semibold text-pink-700 hover:bg-pink-50">
+                    Delete
+                  </a>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {totalPages > 1 && (
+          <div class="mt-6 flex items-center justify-center gap-3">
+            <Button href={pageHref(Math.max(1, safePage - 1))} variant="outline" size="sm" disabled={safePage === 1}>
+              ← Previous
+            </Button>
+            <span class="text-sm text-ink-muted">
+              Page {safePage} of {totalPages}
+            </span>
+            <Button href={pageHref(Math.min(totalPages, safePage + 1))} variant="outline" size="sm" disabled={safePage === totalPages}>
+              Next →
+            </Button>
+          </div>
+        )}
+      </>
+    )
+  }
+</AdminLayout>
+
+<script>
+  const MAX_DOWNSCALE_DIMENSION = 1600;
+  const MAX_BATCH = 20;
+
+  function downscaleImage(file: File, maxDimension: number): Promise<Blob> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Could not read that photo."));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("Could not read that photo."));
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxDimension || height > maxDimension) {
+            if (width > height) {
+              height = Math.round(height * (maxDimension / width));
+              width = maxDimension;
+            } else {
+              width = Math.round(width * (maxDimension / height));
+              height = maxDimension;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            reject(new Error("Could not process that photo."));
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob(
+            (blob) => (blob ? resolve(blob) : reject(new Error("Could not process that photo."))),
+            "image/jpeg",
+            0.85,
+          );
+        };
+        img.src = reader.result as string;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function uploadFile(blob: Blob, folder: string, onProgress: (pct: number) => void): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/admin/upload");
+      xhr.upload.addEventListener("progress", (event) => {
+        if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
+      });
+      xhr.onload = () => {
+        let data: { url?: string; error?: string } = {};
+        try {
+          data = JSON.parse(xhr.responseText);
+        } catch {
+          // fall through to the generic error below
+        }
+        if (xhr.status === 200 && data.url) resolve(data.url);
+        else reject(new Error(data.error || "Upload failed."));
+      };
+      xhr.onerror = () => reject(new Error("Upload failed. Please check your connection."));
+      const form = new FormData();
+      form.append("folder", folder);
+      form.append("file", blob, "photo.jpg");
+      xhr.send(form);
+    });
+  }
+
+  const form = document.getElementById("gallery-upload-form") as HTMLFormElement | null;
+  const fileInput = document.getElementById("gallery-photos-input") as HTMLInputElement | null;
+  const categoryInput = document.getElementById("upload-category") as HTMLInputElement | null;
+  const statusList = document.getElementById("gallery-upload-status");
+  const submitBtn = document.getElementById("gallery-upload-submit") as HTMLButtonElement | null;
+
+  if (form && fileInput && statusList && submitBtn) {
+    form.addEventListener("submit", async (event) => {
+      const files = Array.from(fileInput.files ?? []);
+      if (files.length === 0) return; // let the native form show its own validation
+
+      event.preventDefault();
+
+      if (files.length > MAX_BATCH) {
+        statusList.hidden = false;
+        statusList.innerHTML = `<li class="font-semibold text-pink-700">Please choose at most ${MAX_BATCH} photos at once.</li>`;
+        return;
+      }
+
+      statusList.hidden = false;
+      statusList.innerHTML = "";
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Uploading…";
+
+      const successUrls: string[] = [];
+
+      for (const file of files) {
+        const item = document.createElement("li");
+        item.textContent = `${file.name}: preparing…`;
+        statusList.appendChild(item);
+
+        try {
+          const resized = await downscaleImage(file, MAX_DOWNSCALE_DIMENSION);
+          const url = await uploadFile(resized, "gallery", (pct) => {
+            item.textContent = `${file.name}: uploading… ${pct}%`;
+          });
+          successUrls.push(url);
+          item.textContent = `✓ ${file.name} uploaded`;
+          item.className = "text-teal-700";
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Upload failed.";
+          item.textContent = `✗ ${file.name}: ${message}`;
+          item.className = "font-semibold text-pink-700";
+        }
+      }
+
+      submitBtn.disabled = false;
+
+      if (successUrls.length === 0) {
+        submitBtn.textContent = "Upload photos";
+        return;
+      }
+
+      submitBtn.textContent = `Save ${successUrls.length} photo${successUrls.length === 1 ? "" : "s"}`;
+      submitBtn.onclick = (clickEvent) => {
+        clickEvent.preventDefault();
+        const relay = document.createElement("form");
+        relay.method = "post";
+        relay.style.display = "none";
+        const addField = (name: string, value: string) => {
+          const input = document.createElement("input");
+          input.type = "hidden";
+          input.name = name;
+          input.value = value;
+          relay.appendChild(input);
+        };
+        addField("action", "create-from-urls");
+        addField("category", categoryInput?.value ?? "");
+        successUrls.forEach((url) => addField("urls", url));
+        document.body.appendChild(relay);
+        relay.submit();
+      };
+    });
+  }
+</script>

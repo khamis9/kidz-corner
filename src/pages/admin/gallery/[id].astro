@@ -1,0 +1,94 @@
+---
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import PageHeader from "../../../components/admin/PageHeader.astro";
+import AdminCard from "../../../components/admin/AdminCard.astro";
+import ImageUpload from "../../../components/admin/ImageUpload.astro";
+import Button from "../../../components/ui/Button.astro";
+import { repo } from "../../../lib/repo";
+import { setFlash } from "../../../lib/admin/flash";
+import { cleanupReplacedImage } from "../../../lib/admin/image-cleanup";
+import { isImageStillInUse } from "../../../lib/admin/image-usage";
+import { normalizeGalleryCategory } from "../../../lib/admin/gallery-category";
+import { GalleryImageSchema } from "../../../lib/schema";
+
+const isProd = import.meta.env.PROD;
+const SUGGESTED_CATEGORIES = ["Birthday Parties", "Playground", "Activities", "Toys", "Events"];
+const { id } = Astro.params;
+
+const image = id ? await repo.getGalleryImage(id) : null;
+if (!image) {
+  return Astro.redirect("/admin/gallery");
+}
+
+const str = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+
+if (Astro.request.method === "POST") {
+  if (!Astro.locals.session) {
+    return Astro.redirect("/admin/login");
+  }
+
+  const form = await Astro.request.formData();
+  const allImages = await repo.listGalleryImages();
+  const usedCategories = [...new Set(allImages.map((g) => g.category).filter((c): c is string => Boolean(c)))];
+  const categoryPool = [...new Set([...usedCategories, ...SUGGESTED_CATEGORIES])];
+
+  const caption = str(form, "caption") || null;
+  const category = normalizeGalleryCategory(str(form, "category"), categoryPool);
+  const imageValue = String(form.get("image_url") ?? "").trim();
+
+  const parsed = GalleryImageSchema.pick({ caption: true, category: true, image_url: true }).safeParse({
+    caption,
+    category,
+    image_url: imageValue || null,
+  });
+
+  if (!parsed.success) {
+    setFlash(Astro.cookies, { type: "error", message: "Please check the photo's details. Something's not quite right." }, isProd);
+    return Astro.redirect(`/admin/gallery/${image.id}`);
+  }
+
+  const oldImage = image.image_url;
+  await repo.updateGalleryImage(image.id, parsed.data);
+  await cleanupReplacedImage(oldImage, parsed.data.image_url, () => isImageStillInUse(oldImage ?? "", { galleryImageId: image.id }));
+
+  setFlash(Astro.cookies, { type: "success", message: "Saved!" }, isProd);
+  return Astro.redirect("/admin/gallery");
+}
+
+const allImages = await repo.listGalleryImages();
+const usedCategories = [...new Set(allImages.map((g) => g.category).filter((c): c is string => Boolean(c)))].sort();
+const suggestedCategories = [...new Set([...usedCategories, ...SUGGESTED_CATEGORIES])].sort();
+
+const inputClass =
+  "min-h-[48px] w-full rounded-lg border-2 border-cream-100 bg-white px-4 text-base text-ink focus-visible:border-primary-500 focus-visible:outline-none";
+const labelClass = "block text-sm font-semibold text-ink";
+const helpClass = "mt-1 text-sm text-ink-muted";
+---
+
+<AdminLayout title="Edit Photo">
+  <PageHeader title="Edit Photo" description="Update this photo's caption, category or picture." />
+  <AdminCard>
+    <form method="post" class="space-y-5">
+      <ImageUpload name="image_url" value={image.image_url} folder="gallery" label="Photo" />
+
+      <div>
+        <label class={labelClass} for="caption">Caption</label>
+        <p class={helpClass}>Describe the photo in a few words. This also becomes the photo's alt text for accessibility.</p>
+        <input class={inputClass} id="caption" name="caption" type="text" value={image.caption ?? ""} />
+      </div>
+
+      <div>
+        <label class={labelClass} for="category">Category (optional)</label>
+        <input class={inputClass} id="category" name="category" type="text" list="gallery-category-suggestions" value={image.category ?? ""} />
+        <datalist id="gallery-category-suggestions">
+          {suggestedCategories.map((c) => <option value={c} />)}
+        </datalist>
+      </div>
+
+      <div class="flex items-center justify-between gap-3 pt-2">
+        <a href="/admin/gallery" class="font-semibold text-ink-muted hover:text-ink">Cancel</a>
+        <Button type="submit" variant="primary">Save photo</Button>
+      </div>
+    </form>
+  </AdminCard>
+</AdminLayout>

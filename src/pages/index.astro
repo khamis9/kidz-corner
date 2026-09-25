@@ -1,0 +1,240 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Container from "../components/ui/Container.astro";
+import Button from "../components/ui/Button.astro";
+import WhatsAppButton from "../components/ui/WhatsAppButton.astro";
+import Card from "../components/ui/Card.astro";
+import Badge from "../components/ui/Badge.astro";
+import PriceRow from "../components/ui/PriceRow.astro";
+import ResponsiveImage from "../components/ui/ResponsiveImage.astro";
+import SectionHeading from "../components/ui/SectionHeading.astro";
+import Balloon from "../components/ui/decorative/Balloon.astro";
+import Star from "../components/ui/decorative/Star.astro";
+import Cloud from "../components/ui/decorative/Cloud.astro";
+import ReviewCard from "../components/ReviewCard.astro";
+import TodayHoursSummary from "../components/TodayHoursSummary.astro";
+import ToyCard from "../components/ToyCard.astro";
+import { repo } from "../lib/repo";
+import { messages } from "../lib/whatsapp";
+import { isOpenNow } from "../lib/hours";
+import { buildDirectionsUrl } from "../lib/admin/directions";
+import { isPlaceholder } from "../lib/admin/placeholder";
+import { firstPriceGroupRows } from "../lib/admin/price";
+import { visibleToys } from "../lib/shop";
+import { buildHomeTitle, buildHomeDescription } from "../lib/seo/meta";
+import { buildLocalBusinessSchema } from "../lib/seo/json-ld";
+
+const settings = await repo.getSettings();
+const pageTitle = buildHomeTitle(settings);
+const pageDescription = buildHomeDescription(settings);
+const localBusinessSchema = buildLocalBusinessSchema(settings, pageDescription);
+const directionsUrl = buildDirectionsUrl(settings);
+const [allPricing, allToys, reviews] = await Promise.all([
+  repo.listPlayPricing(),
+  repo.listToys(),
+  repo.listReviews(),
+]);
+
+const toys = visibleToys(allToys, import.meta.env.PROD);
+const firstGroupPricing = firstPriceGroupRows(allPricing);
+const featuredToys = toys.filter((toy) => toy.featured && toy.in_stock).slice(0, 4);
+const publishedReviews = reviews.filter((review) => review.is_published);
+const openNow = isOpenNow(settings.opening_hours);
+const heroSubtextVisible = !import.meta.env.PROD || !isPlaceholder(settings.hero_subtext);
+
+const activityTones = ["blue", "orange", "pink", "teal", "purple", "yellow"] as const;
+---
+
+<BaseLayout
+  title={pageTitle}
+  titleIsComplete
+  description={pageDescription}
+  image={settings.hero_image_url ?? undefined}
+  jsonLd={localBusinessSchema}
+>
+  <section class="pb-16 pt-10 sm:pb-24 sm:pt-16">
+    <Container>
+      <div class="grid items-center gap-10 lg:grid-cols-2">
+        <div class="text-center lg:text-left">
+          <Badge variant={openNow ? "teal" : "pink"} pulse={openNow} class="mb-4">
+            {openNow ? "Open now" : "Closed now"}
+          </Badge>
+          <h1 class="font-display text-4xl font-extrabold leading-tight text-ink sm:text-5xl">
+            {settings.hero_headline}
+          </h1>
+          {heroSubtextVisible && (
+            <p class="mx-auto mt-4 max-w-xl text-lg text-ink-muted lg:mx-0">{settings.hero_subtext}</p>
+          )}
+          <div class="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
+            <WhatsAppButton message={messages.bookNow()} label="Book Now" size="lg" />
+            <Button href="/play-and-prices" variant="outline" size="lg">Play &amp; Prices</Button>
+          </div>
+        </div>
+
+        <div class="relative">
+          {
+            settings.hero_image_url ? (
+              <ResponsiveImage
+                src={settings.hero_image_url}
+                alt={settings.business_name}
+                width={640}
+                height={480}
+                loading="eager"
+                fetchPriority="high"
+                class="rounded-xl"
+              />
+            ) : (
+              <div class="relative flex h-64 items-center justify-center sm:h-80">
+                <Balloon color="pink" class="absolute left-4 top-0 h-32 w-20 sm:h-40 sm:w-28" />
+                <Balloon color="blue" class="absolute right-8 top-6 h-24 w-16 sm:h-32 sm:w-20" />
+                <Star color="yellow" class="absolute bottom-4 left-1/3 h-10 w-10" />
+                <Cloud color="white" class="absolute bottom-8 right-4 h-16 w-28" />
+                <Star color="teal" class="absolute right-1/4 top-2 h-8 w-8" />
+              </div>
+            )
+          }
+        </div>
+      </div>
+    </Container>
+  </section>
+
+  <section class="py-16 sm:py-20" data-reveal>
+    <Container>
+      <SectionHeading
+        title="Indoor Playground, Toy Shop and Activity Room"
+        subtitle="From active play to creative fun, toys, and birthday parties."
+        class="pr-20 lg:pr-0"
+      />
+      <div class="mt-10 flex flex-wrap justify-center gap-6">
+        {
+          settings.featured_activities.map((activity, index) => (
+            <Card
+              interactive
+              tone={activityTones[index % activityTones.length]}
+              class="w-full sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)]"
+            >
+              {activity.image_url && (
+                <ResponsiveImage
+                  src={activity.image_url}
+                  alt={activity.title}
+                  width={400}
+                  height={240}
+                  class="rounded-md"
+                />
+              )}
+              <h3 class:list={["font-display text-lg font-bold text-ink", activity.image_url && "mt-4"]}>
+                {activity.title}
+              </h3>
+              <p class="mt-1 text-ink-muted">{activity.description}</p>
+            </Card>
+          ))
+        }
+      </div>
+    </Container>
+  </section>
+
+  {
+    firstGroupPricing.length > 0 && (
+      <section class="py-16 sm:py-20" data-reveal>
+        <Container>
+          <div class="mx-auto max-w-2xl">
+            <SectionHeading eyebrow={firstGroupPricing[0].group} title="Prices at Kidz Corner" />
+            <Card class="mt-8 space-y-3">
+              {firstGroupPricing.map((row) => (
+                <PriceRow label={row.label} price={row.price} />
+              ))}
+            </Card>
+            <div class="mt-6 flex justify-center">
+              <Button href="/play-and-prices" variant="primary">
+                See All Prices
+              </Button>
+            </div>
+          </div>
+        </Container>
+      </section>
+    )
+  }
+
+  <section class="py-16 sm:py-20" data-reveal>
+    <Container>
+      <div class="relative overflow-hidden rounded-xl bg-pink-100 py-12 text-center">
+        <Balloon color="orange" class="absolute -top-4 left-2 h-24 w-16 -rotate-12 sm:h-32 sm:w-20" />
+        <Balloon color="teal" class="absolute right-2 top-0 h-20 w-14 rotate-12 sm:h-28 sm:w-20" />
+        <div class="relative mx-auto max-w-xl px-6">
+          <h2 class="font-display text-3xl font-extrabold text-ink sm:text-4xl">Celebrate at Kidz Corner!</h2>
+          <p class="mx-auto mt-3 max-w-xl text-lg text-ink-muted">
+            Birthday parties and events, made easy. Ask us about dates and packages.
+          </p>
+          <div class="mt-6 flex justify-center">
+            <WhatsAppButton message={messages.bookBirthdayParty()} label="Book a Birthday Party" size="lg" />
+          </div>
+        </div>
+      </div>
+    </Container>
+  </section>
+
+  <section class="py-16 sm:py-20" data-reveal>
+    <Container>
+      <SectionHeading
+        eyebrow="Toy Shop"
+        title="The Kidz Corner Toy Shop in Lagos"
+        subtitle="Browse our toy shop for gifts, playtime favourites and more."
+      />
+      {
+        featuredToys.length > 0 && (
+          <div class="mt-10 flex flex-wrap justify-center gap-6">
+            {featuredToys.map((toy) => (
+              <div class="w-full sm:w-[calc(50%-0.75rem)] lg:w-[calc(25%-1.125rem)]">
+                <ToyCard toy={toy} />
+              </div>
+            ))}
+          </div>
+        )
+      }
+      <div class="mt-8 flex justify-center">
+        <Button href="/shop" variant="outline" size="lg">
+          Visit the Toy Shop
+        </Button>
+      </div>
+    </Container>
+  </section>
+
+  {
+    publishedReviews.length > 0 && (
+      <section class="py-16 sm:py-20" data-reveal>
+        <Container>
+          <SectionHeading title="Kidz Corner Parent Reviews" />
+          <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {publishedReviews.map((review) => (
+              <ReviewCard review={review} />
+            ))}
+          </div>
+        </Container>
+      </section>
+    )
+  }
+
+  <section class="py-16 sm:py-20" data-reveal>
+    <Container>
+      <div class="grid gap-8 rounded-md bg-primary-50 p-8 sm:p-10 lg:grid-cols-2">
+        <div>
+          <h2 class="font-display text-2xl font-bold text-ink">Visit Us</h2>
+          <p class="mt-2 text-ink-muted">{settings.address}</p>
+          <div class="mt-6 flex flex-wrap items-center gap-3">
+            <Button href={directionsUrl} target="_blank" rel="noopener noreferrer" variant="primary">
+              Get Directions
+            </Button>
+            <WhatsAppButton message={messages.checkAvailability()} label="Check Availability" />
+            <a href="/contact" class="-my-3 inline-flex min-h-[48px] items-center py-3 font-display font-semibold text-primary-700 underline underline-offset-4">
+              Contact & hours
+            </a>
+          </div>
+        </div>
+        <div>
+          <h2 class="font-display text-2xl font-bold text-ink">Opening Hours</h2>
+          <TodayHoursSummary openingHours={settings.opening_hours} class="mt-4" />
+        </div>
+      </div>
+    </Container>
+  </section>
+</BaseLayout>

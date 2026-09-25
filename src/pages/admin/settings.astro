@@ -1,0 +1,667 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import PageHeader from "../../components/admin/PageHeader.astro";
+import SettingsSection from "../../components/admin/SettingsSection.astro";
+import Notice from "../../components/admin/Notice.astro";
+import Button from "../../components/ui/Button.astro";
+import ImageUpload from "../../components/admin/ImageUpload.astro";
+import { repo } from "../../lib/repo";
+import { setFlash } from "../../lib/admin/flash";
+import { cleanupReplacedImage } from "../../lib/admin/image-cleanup";
+import { normalizeWhatsAppNumber, whatsAppTestLink } from "../../lib/admin/whatsapp";
+import { extractMapsEmbedSrc } from "../../lib/admin/maps";
+import { isValidDirectionsUrl } from "../../lib/admin/directions";
+import { validateOpeningHours } from "../../lib/admin/hours";
+import { collectIndexedRows } from "../../lib/admin/indexed-rows";
+import { SiteSettingsSchema } from "../../lib/schema";
+import { HOME_TITLE, HOME_DESCRIPTION } from "../../lib/seo/meta";
+
+const isProd = import.meta.env.PROD;
+
+function redirect(type: "success" | "error", message: string, section?: string) {
+  setFlash(Astro.cookies, { type, message }, isProd);
+  const target = section ? `/admin/settings?open=${section}#settings-${section}` : "/admin/settings";
+  return Astro.redirect(target);
+}
+
+const str = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+const nullableStr = (form: FormData, name: string) => {
+  const v = str(form, name);
+  return v ? v : null;
+};
+const imageField = (form: FormData, name: string) => {
+  const v = String(form.get(name) ?? "").trim();
+  return v ? v : null;
+};
+
+let settings = await repo.getSettings();
+
+if (Astro.request.method === "POST") {
+  // Belt-and-braces: middleware already blocks this, but never trust that alone.
+  if (!Astro.locals.session) {
+    return Astro.redirect("/admin/login");
+  }
+
+  const form = await Astro.request.formData();
+  const section = str(form, "section");
+
+  if (section === "brand") {
+    const normalized = normalizeWhatsAppNumber(str(form, "whatsapp_number"));
+    if (!normalized) {
+      return redirect("error", "That WhatsApp number doesn't look right. Please double-check it and try again.", "brand");
+    }
+    const oldLogo = settings.logo_url;
+    const newLogo = imageField(form, "logo_url");
+    const parsed = SiteSettingsSchema.pick({
+      business_name: true,
+      tagline: true,
+      logo_url: true,
+      whatsapp_number: true,
+      phone: true,
+      email: true,
+      address: true,
+    }).safeParse({
+      business_name: str(form, "business_name"),
+      tagline: str(form, "tagline"),
+      logo_url: newLogo,
+      whatsapp_number: normalized,
+      phone: str(form, "phone"),
+      email: nullableStr(form, "email"),
+      address: str(form, "address"),
+    });
+    if (!parsed.success) {
+      return redirect("error", "Please check the business info fields. Something's missing or not quite right.", "brand");
+    }
+    await repo.updateSettings(parsed.data);
+    await cleanupReplacedImage(oldLogo, newLogo);
+    return redirect("success", "Saved!", "brand");
+  }
+
+  if (section === "hours") {
+    const rows = collectIndexedRows(form, "hours", ["day", "open", "close", "closed"]);
+    const openingHours = rows.map((row) => ({
+      day: row.day as (typeof settings.opening_hours)[number]["day"],
+      open: row.closed === "on" ? null : row.open || null,
+      close: row.closed === "on" ? null : row.close || null,
+      closed: row.closed === "on",
+    }));
+
+    const errors = validateOpeningHours(openingHours);
+    if (errors.length > 0) {
+      return redirect("error", errors[0].message, "hours");
+    }
+
+    const parsed = SiteSettingsSchema.pick({ opening_hours: true }).safeParse({ opening_hours: openingHours });
+    if (!parsed.success) {
+      return redirect("error", "Please check your opening hours. Something's not quite right.", "hours");
+    }
+    await repo.updateSettings(parsed.data);
+    return redirect("success", "Saved!", "hours");
+  }
+
+  if (section === "location") {
+    const mapsInput = str(form, "maps_input");
+    let mapsEmbedUrl: string | null = null;
+    if (mapsInput) {
+      mapsEmbedUrl = extractMapsEmbedSrc(mapsInput);
+      if (!mapsEmbedUrl) {
+        return redirect(
+          "error",
+          "That doesn't look like a Google Maps link. Please paste the map's share link or embed code from Google Maps.",
+          "location",
+        );
+      }
+    }
+
+    const directionsInput = str(form, "directions_url");
+    let directionsUrl: string | null = null;
+    if (directionsInput) {
+      if (!isValidDirectionsUrl(directionsInput)) {
+        return redirect(
+          "error",
+          "That doesn't look like a Google Maps link. Please paste the Share link from Google Maps.",
+          "location",
+        );
+      }
+      directionsUrl = directionsInput;
+    }
+
+    const parsed = SiteSettingsSchema.pick({
+      maps_embed_url: true,
+      directions_url: true,
+      landmarks: true,
+      parking_info: true,
+    }).safeParse({
+      maps_embed_url: mapsEmbedUrl,
+      directions_url: directionsUrl,
+      landmarks: nullableStr(form, "landmarks"),
+      parking_info: nullableStr(form, "parking_info"),
+    });
+    if (!parsed.success) {
+      return redirect("error", "Please check the location fields. Something's not quite right.", "location");
+    }
+    await repo.updateSettings(parsed.data);
+    return redirect("success", "Saved!", "location");
+  }
+
+  if (section === "social") {
+    const parsed = SiteSettingsSchema.pick({
+      instagram_url: true,
+      facebook_url: true,
+      tiktok_url: true,
+    }).safeParse({
+      instagram_url: nullableStr(form, "instagram_url"),
+      facebook_url: nullableStr(form, "facebook_url"),
+      tiktok_url: nullableStr(form, "tiktok_url"),
+    });
+    if (!parsed.success) {
+      return redirect("error", "One of those links doesn't look like a valid web address. Please check and try again.", "social");
+    }
+    await repo.updateSettings(parsed.data);
+    return redirect("success", "Saved!", "social");
+  }
+
+  if (section === "homepage") {
+    const oldHero = settings.hero_image_url;
+    const newHero = imageField(form, "hero_image_url");
+    const parsed = SiteSettingsSchema.pick({
+      hero_headline: true,
+      hero_subtext: true,
+      hero_image_url: true,
+    }).safeParse({
+      hero_headline: str(form, "hero_headline"),
+      hero_subtext: str(form, "hero_subtext"),
+      hero_image_url: newHero,
+    });
+    if (!parsed.success) {
+      return redirect("error", "Please check the homepage fields. Something's missing.", "homepage");
+    }
+    await repo.updateSettings(parsed.data);
+    await cleanupReplacedImage(oldHero, newHero);
+    return redirect("success", "Saved!", "homepage");
+  }
+
+  if (section === "about") {
+    const oldAboutImage = settings.about_image_url;
+    const newAboutImage = imageField(form, "about_image_url");
+    const highlightRows = collectIndexedRows(form, "highlight", ["title", "text"]).filter(
+      (row) => row.title || row.text,
+    );
+    const parsed = SiteSettingsSchema.pick({ about_text: true, about_image_url: true, about_highlights: true }).safeParse({
+      about_text: str(form, "about_text"),
+      about_image_url: newAboutImage,
+      about_highlights: highlightRows,
+    });
+    if (!parsed.success) {
+      return redirect("error", "Please check the About section. Each highlight needs both a title and a description.", "about");
+    }
+    await repo.updateSettings(parsed.data);
+    await cleanupReplacedImage(oldAboutImage, newAboutImage);
+    return redirect("success", "Saved!", "about");
+  }
+
+  if (section === "featured") {
+    const oldSettings = settings;
+    const rows = collectIndexedRows(form, "activity", ["title", "description", "image_url"]).filter(
+      (row) => row.title || row.description || row.image_url,
+    );
+    const activities = rows.map((row) => ({
+      title: row.title,
+      description: row.description,
+      image_url: row.image_url || null,
+    }));
+    const parsed = SiteSettingsSchema.pick({ featured_activities: true }).safeParse({ featured_activities: activities });
+    if (!parsed.success) {
+      return redirect("error", "Please check the featured activities. Each needs a title and description.", "featured");
+    }
+    await repo.updateSettings(parsed.data);
+
+    const stillUsed = new Set(activities.map((a) => a.image_url).filter((u): u is string => Boolean(u)));
+    for (const oldActivity of oldSettings.featured_activities) {
+      if (oldActivity.image_url && !stillUsed.has(oldActivity.image_url)) {
+        await cleanupReplacedImage(oldActivity.image_url, null);
+      }
+    }
+    return redirect("success", "Saved!", "featured");
+  }
+
+  if (section === "seo") {
+    const parsed = SiteSettingsSchema.pick({
+      seo_title_home: true,
+      seo_description_home: true,
+    }).safeParse({
+      seo_title_home: nullableStr(form, "seo_title_home"),
+      seo_description_home: nullableStr(form, "seo_description_home"),
+    });
+    if (!parsed.success) {
+      return redirect("error", "Please check the SEO fields.", "seo");
+    }
+    await repo.updateSettings(parsed.data);
+    return redirect("success", "Saved!", "seo");
+  }
+
+  return redirect("error", "Something went wrong. That section wasn't recognized.");
+}
+
+const hasPlaceholder = (text: string) => text.includes("[Placeholder");
+const aboutHasPlaceholder =
+  hasPlaceholder(settings.about_text) || settings.about_highlights.some((h) => hasPlaceholder(h.title) || hasPlaceholder(h.text));
+const homepageHasPlaceholder = hasPlaceholder(settings.hero_headline) || hasPlaceholder(settings.hero_subtext);
+
+const openSection = Astro.url.searchParams.get("open");
+
+const inputClass =
+  "min-h-[48px] w-full rounded-lg border-2 border-cream-100 bg-white px-4 text-base text-ink focus-visible:border-primary-500 focus-visible:outline-none";
+const textareaClass =
+  "w-full rounded-lg border-2 border-cream-100 bg-white px-4 py-3 text-base text-ink focus-visible:border-primary-500 focus-visible:outline-none";
+const labelClass = "block text-sm font-semibold text-ink";
+const helpClass = "mt-1 text-sm text-ink-muted";
+---
+
+<AdminLayout title="Settings">
+  <PageHeader title="Settings" description="Business info, logo, hours, and site content." />
+
+  <div class="space-y-8">
+    <!-- Brand / contact -->
+    <SettingsSection title="Business info" sectionKey="brand" openSection={openSection} viewHref="/contact">
+      <form method="post" class="space-y-5">
+        <input type="hidden" name="section" value="brand" />
+
+        <ImageUpload name="logo_url" value={settings.logo_url} folder="logo" label="Logo" helpText="Shown in the header and footer. Square-ish photos work best." />
+
+        <div>
+          <label class={labelClass} for="business_name">Business name</label>
+          <input class={inputClass} id="business_name" name="business_name" type="text" required value={settings.business_name} />
+        </div>
+
+        <div>
+          <label class={labelClass} for="tagline">Tagline</label>
+          <p class={helpClass}>A short line shown under your business name.</p>
+          <input class={inputClass} id="tagline" name="tagline" type="text" required value={settings.tagline} />
+        </div>
+
+        <div>
+          <label class={labelClass} for="whatsapp_number">WhatsApp number</label>
+          <p class={helpClass}>Any format is fine, e.g. 0801 234 5678. We'll tidy it up for you.</p>
+          <input class={inputClass} id="whatsapp_number" name="whatsapp_number" type="text" inputmode="tel" required value={settings.whatsapp_number} />
+          <a href={whatsAppTestLink(settings.whatsapp_number)} target="_blank" rel="noopener noreferrer" class="mt-2 inline-block text-sm font-semibold text-teal-700 hover:underline">
+            Test on WhatsApp (uses your last saved number) →
+          </a>
+        </div>
+
+        <div>
+          <label class={labelClass} for="phone">Phone number</label>
+          <input class={inputClass} id="phone" name="phone" type="text" inputmode="tel" required value={settings.phone} />
+        </div>
+
+        <div>
+          <label class={labelClass} for="email">Email</label>
+          <input class={inputClass} id="email" name="email" type="email" value={settings.email ?? ""} />
+        </div>
+
+        <div>
+          <label class={labelClass} for="address">Address</label>
+          <textarea class={textareaClass} id="address" name="address" rows="2" required>{settings.address}</textarea>
+        </div>
+
+        <Button type="submit" variant="primary">Save business info</Button>
+      </form>
+    </SettingsSection>
+
+    <!-- Opening hours -->
+    <SettingsSection title="Opening hours" sectionKey="hours" openSection={openSection}>
+      <form method="post" class="space-y-3">
+        <input type="hidden" name="section" value="hours" />
+        {
+          settings.opening_hours.map((hour, i) => (
+            <div class="flex flex-col gap-2 rounded-lg border border-cream-100 p-3 sm:flex-row sm:items-center sm:gap-4">
+              <input type="hidden" name={`hours_${i}_day`} value={hour.day} />
+              <span class="w-28 shrink-0 font-semibold text-ink">{hour.day}</span>
+              <label class="flex min-h-[48px] items-center gap-2 text-sm text-ink-muted">
+                <input type="hidden" name={`hours_${i}_closed`} value="off" />
+                <input
+                  type="checkbox"
+                  name={`hours_${i}_closed`}
+                  class="hours-closed-toggle h-5 w-5 rounded border-2 border-cream-100 text-primary-600"
+                  checked={hour.closed}
+                />
+                Closed
+              </label>
+              <div class="hours-times flex flex-1 items-center gap-2" style={hour.closed ? "display:none" : undefined}>
+                <input class={`${inputClass} max-w-[9rem]`} type="time" name={`hours_${i}_open`} value={hour.open ?? ""} />
+                <span class="text-ink-muted">to</span>
+                <input class={`${inputClass} max-w-[9rem]`} type="time" name={`hours_${i}_close`} value={hour.close ?? ""} />
+              </div>
+            </div>
+          ))
+        }
+        <Button type="submit" variant="primary">Save opening hours</Button>
+      </form>
+    </SettingsSection>
+
+    <!-- Location -->
+    <SettingsSection title="Location" sectionKey="location" openSection={openSection}>
+      <form method="post" class="space-y-5">
+        <input type="hidden" name="section" value="location" />
+
+        <div>
+          <label class={labelClass} for="maps_input">Google Maps link</label>
+          <p class={helpClass}>
+            In Google Maps, choose Share → Embed a map → Copy HTML, and paste it here. A plain google.com/maps link also works. Leave blank to remove the map.
+          </p>
+          <textarea class={textareaClass} id="maps_input" name="maps_input" rows="3">{settings.maps_embed_url ?? ""}</textarea>
+        </div>
+
+        <div>
+          <label class={labelClass} for="directions_url">Directions link</label>
+          <p class={helpClass}>Paste the Share link from Google Maps.</p>
+          <input class={inputClass} id="directions_url" name="directions_url" type="text" value={settings.directions_url ?? ""} />
+        </div>
+
+        <div>
+          <label class={labelClass} for="landmarks">Nearby landmarks</label>
+          <p class={helpClass}>Helps customers find you, e.g. "Opposite City Mall, next to the fuel station."</p>
+          <textarea class={textareaClass} id="landmarks" name="landmarks" rows="2">{settings.landmarks ?? ""}</textarea>
+        </div>
+
+        <div>
+          <label class={labelClass} for="parking_info">Parking info</label>
+          <textarea class={textareaClass} id="parking_info" name="parking_info" rows="2">{settings.parking_info ?? ""}</textarea>
+        </div>
+
+        <Button type="submit" variant="primary">Save location</Button>
+      </form>
+    </SettingsSection>
+
+    <!-- Social links -->
+    <SettingsSection title="Social links" sectionKey="social" openSection={openSection}>
+      <p class={helpClass}>Optional. Leave any of these blank if you don't have one.</p>
+      <form method="post" class="mt-4 space-y-5">
+        <input type="hidden" name="section" value="social" />
+
+        <div>
+          <label class={labelClass} for="instagram_url">Instagram</label>
+          <input class={inputClass} id="instagram_url" name="instagram_url" type="url" placeholder="https://instagram.com/yourpage" value={settings.instagram_url ?? ""} />
+        </div>
+        <div>
+          <label class={labelClass} for="facebook_url">Facebook</label>
+          <input class={inputClass} id="facebook_url" name="facebook_url" type="url" placeholder="https://facebook.com/yourpage" value={settings.facebook_url ?? ""} />
+        </div>
+        <div>
+          <label class={labelClass} for="tiktok_url">TikTok</label>
+          <input class={inputClass} id="tiktok_url" name="tiktok_url" type="url" placeholder="https://tiktok.com/@yourpage" value={settings.tiktok_url ?? ""} />
+        </div>
+
+        <Button type="submit" variant="primary">Save social links</Button>
+      </form>
+    </SettingsSection>
+
+    <!-- Homepage -->
+    <SettingsSection title="Homepage" sectionKey="homepage" openSection={openSection} viewHref="/" needsAttention={homepageHasPlaceholder}>
+      {homepageHasPlaceholder && <Notice type="info" class="mb-4">Placeholder text is still showing here. Worth updating before you go live.</Notice>}
+      <form method="post" class="space-y-5">
+        <input type="hidden" name="section" value="homepage" />
+
+        <ImageUpload name="hero_image_url" value={settings.hero_image_url} folder="hero" label="Hero image" helpText="The big photo at the top of your homepage." />
+
+        <div>
+          <label class={labelClass} for="hero_headline">Headline</label>
+          <input class={inputClass} id="hero_headline" name="hero_headline" type="text" required value={settings.hero_headline} />
+        </div>
+
+        <div>
+          <label class={labelClass} for="hero_subtext">Subtext</label>
+          <textarea class={textareaClass} id="hero_subtext" name="hero_subtext" rows="2" required>{settings.hero_subtext}</textarea>
+        </div>
+
+        <Button type="submit" variant="primary">Save homepage</Button>
+      </form>
+    </SettingsSection>
+
+    <!-- About -->
+    <SettingsSection title="About" sectionKey="about" openSection={openSection} viewHref="/about" needsAttention={aboutHasPlaceholder}>
+      {aboutHasPlaceholder && <Notice type="info" class="mb-4">Placeholder text is still showing here. Worth updating before you go live.</Notice>}
+      <form method="post" class="space-y-5">
+        <input type="hidden" name="section" value="about" />
+
+        <ImageUpload name="about_image_url" value={settings.about_image_url} folder="about" label="About photo" />
+
+        <div>
+          <label class={labelClass} for="about_text">About text</label>
+          <textarea class={textareaClass} id="about_text" name="about_text" rows="5" required>{settings.about_text}</textarea>
+        </div>
+
+        <div>
+          <label class={labelClass}>Highlights</label>
+          <p class={helpClass}>Short points about what makes you special, e.g. "Clean & safe" or "Trained staff."</p>
+          <div data-repeater-list="highlight" class="mt-2 space-y-3">
+            {
+              settings.about_highlights.map((h, i) => (
+                <div data-repeater-item class="flex flex-col gap-2 rounded-lg border border-cream-100 p-3 sm:flex-row sm:items-start">
+                  <div class="flex-1 space-y-2">
+                    <input class={inputClass} type="text" name={`highlight_${i}_title`} placeholder="Title" value={h.title} />
+                    <textarea class={textareaClass} name={`highlight_${i}_text`} rows="2" placeholder="Description">{h.text}</textarea>
+                  </div>
+                  <div class="flex gap-2 sm:flex-col">
+                    <button type="button" data-repeater-up class="flex min-h-[48px] items-center gap-1.5 whitespace-nowrap rounded-pill border-2 border-cream-600 px-3 text-sm font-semibold text-ink hover:bg-cream-100">
+                      <span aria-hidden="true">↑</span> Move up
+                    </button>
+                    <button type="button" data-repeater-down class="flex min-h-[48px] items-center gap-1.5 whitespace-nowrap rounded-pill border-2 border-cream-600 px-3 text-sm font-semibold text-ink hover:bg-cream-100">
+                      <span aria-hidden="true">↓</span> Move down
+                    </button>
+                    <button type="button" data-repeater-remove class="flex min-h-[48px] items-center whitespace-nowrap rounded-pill border-2 border-pink-600 px-3 text-sm font-semibold text-pink-700 hover:bg-pink-50">Remove</button>
+                  </div>
+                </div>
+              ))
+            }
+          </div>
+          <template data-repeater-template="highlight">
+            <div data-repeater-item class="flex flex-col gap-2 rounded-lg border border-cream-100 p-3 sm:flex-row sm:items-start">
+              <div class="flex-1 space-y-2">
+                <input class={inputClass} type="text" name="highlight_new_title" placeholder="Title" />
+                <textarea class={textareaClass} rows="2" name="highlight_new_text" placeholder="Description"></textarea>
+              </div>
+              <div class="flex gap-2 sm:flex-col">
+                <button type="button" data-repeater-up class="flex min-h-[48px] items-center gap-1.5 whitespace-nowrap rounded-pill border-2 border-cream-600 px-3 text-sm font-semibold text-ink hover:bg-cream-100">
+                  <span aria-hidden="true">↑</span> Move up
+                </button>
+                <button type="button" data-repeater-down class="flex min-h-[48px] items-center gap-1.5 whitespace-nowrap rounded-pill border-2 border-cream-600 px-3 text-sm font-semibold text-ink hover:bg-cream-100">
+                  <span aria-hidden="true">↓</span> Move down
+                </button>
+                <button type="button" data-repeater-remove class="flex min-h-[48px] items-center whitespace-nowrap rounded-pill border-2 border-pink-600 px-3 text-sm font-semibold text-pink-700 hover:bg-pink-50">Remove</button>
+              </div>
+            </div>
+          </template>
+          <button type="button" data-repeater-add="highlight" class="mt-3 min-h-[44px] rounded-pill border-2 border-primary-600 px-4 text-sm font-semibold text-primary-700 hover:bg-primary-50">
+            + Add highlight
+          </button>
+        </div>
+
+        <Button type="submit" variant="primary">Save about section</Button>
+      </form>
+    </SettingsSection>
+
+    <!-- Featured activities -->
+    <SettingsSection title="Featured activities" sectionKey="featured" openSection={openSection}>
+      <p class={helpClass}>Highlighted activities shown on your homepage.</p>
+      <form method="post" class="mt-4 space-y-5">
+        <input type="hidden" name="section" value="featured" />
+
+        <div data-repeater-list="activity" class="space-y-4">
+          {
+            settings.featured_activities.map((activity, i) => (
+              <div data-repeater-item class="rounded-lg border border-cream-100 p-3">
+                <ImageUpload name={`activity_${i}_image_url`} value={activity.image_url} folder="misc" label="Photo" />
+                <div class="mt-3 space-y-2">
+                  <input class={inputClass} type="text" name={`activity_${i}_title`} placeholder="Title" value={activity.title} />
+                  <textarea class={textareaClass} name={`activity_${i}_description`} rows="2" placeholder="Description">{activity.description}</textarea>
+                </div>
+                <button type="button" data-repeater-remove class="mt-2 flex min-h-[48px] items-center whitespace-nowrap rounded-pill border-2 border-pink-600 px-3 text-sm font-semibold text-pink-700 hover:bg-pink-50">
+                  Remove
+                </button>
+              </div>
+            ))
+          }
+        </div>
+        <template data-repeater-template="activity">
+          <div data-repeater-item class="rounded-lg border border-cream-100 p-3">
+            <ImageUpload name="activity_new_image_url" value={null} folder="misc" label="Photo" />
+            <div class="mt-3 space-y-2">
+              <input class={inputClass} type="text" name="activity_new_title" placeholder="Title" />
+              <textarea class={textareaClass} rows="2" name="activity_new_description" placeholder="Description"></textarea>
+            </div>
+            <button type="button" data-repeater-remove class="mt-2 flex min-h-[48px] items-center whitespace-nowrap rounded-pill border-2 border-pink-600 px-3 text-sm font-semibold text-pink-700 hover:bg-pink-50">
+              Remove
+            </button>
+          </div>
+        </template>
+        <button type="button" data-repeater-add="activity" class="min-h-[44px] rounded-pill border-2 border-primary-600 px-4 text-sm font-semibold text-primary-700 hover:bg-primary-50">
+          + Add activity
+        </button>
+
+        <Button type="submit" variant="primary">Save featured activities</Button>
+      </form>
+    </SettingsSection>
+
+    <!-- Search engines (SEO) -->
+    <SettingsSection title="Search engines (SEO)" sectionKey="seo" openSection={openSection} viewHref="/">
+      <p class={helpClass}>
+        These control how your homepage shows up in Google search results and when someone shares
+        your link on WhatsApp or social media. Leave both blank to use a sensible default built
+        from your business info. Search engines can take days or weeks to pick up a change, so
+        don't expect it to show in Google right away.
+      </p>
+      <form method="post" class="mt-4 space-y-5">
+        <input type="hidden" name="section" value="seo" />
+
+        <div>
+          <div class="flex items-center justify-between gap-2">
+            <label class={labelClass} for="seo_title_home">Homepage title</label>
+            <span class="shrink-0 text-xs text-ink-muted" data-char-count-for="seo_title_home">0 / 60</span>
+          </div>
+          <input
+            class={inputClass}
+            id="seo_title_home"
+            name="seo_title_home"
+            type="text"
+            maxlength="70"
+            value={settings.seo_title_home ?? ""}
+            placeholder={HOME_TITLE}
+            data-char-counter
+          />
+          <p class={helpClass}>Shown as the clickable headline in Google and the browser tab. Aim for under 60 characters.</p>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between gap-2">
+            <label class={labelClass} for="seo_description_home">Homepage description</label>
+            <span class="shrink-0 text-xs text-ink-muted" data-char-count-for="seo_description_home">0 / 160</span>
+          </div>
+          <textarea
+            class={textareaClass}
+            id="seo_description_home"
+            name="seo_description_home"
+            rows="3"
+            maxlength="200"
+            placeholder={HOME_DESCRIPTION}
+            data-char-counter
+          >{settings.seo_description_home ?? ""}</textarea>
+          <p class={helpClass}>The short summary shown under your title in Google search results. Aim for 120 to 160 characters.</p>
+        </div>
+
+        <Button type="submit" variant="primary">Save SEO settings</Button>
+      </form>
+    </SettingsSection>
+  </div>
+</AdminLayout>
+
+<script>
+  // Opening hours: hide/show the time inputs when "Closed" is toggled.
+  document.addEventListener("change", (event) => {
+    const checkbox = event.target as HTMLInputElement;
+    if (!checkbox.classList?.contains("hours-closed-toggle")) return;
+    const row = checkbox.closest("div.flex");
+    const times = row?.parentElement?.querySelector<HTMLElement>(".hours-times");
+    if (times) times.style.display = checkbox.checked ? "none" : "";
+  });
+
+  // Every field inside a repeater row is named "<prefix>_<index>_<suffix>" — on
+  // every add/remove/reorder we rewrite <index> to match current DOM position,
+  // for every field (text, textarea, and the ImageUpload's hidden input alike),
+  // so the array order the server reconstructs always matches what's on screen.
+  function renumber(list: HTMLElement, prefix: string) {
+    const pattern = new RegExp(`^${prefix}_[^_]+_(.+)$`);
+    Array.from(list.children).forEach((item, index) => {
+      item.querySelectorAll<HTMLElement>("[name]").forEach((field) => {
+        const name = field.getAttribute("name");
+        const match = name?.match(pattern);
+        if (!match) return;
+        field.setAttribute("name", `${prefix}_${index}_${match[1]}`);
+      });
+    });
+  }
+
+  document.addEventListener("click", (event) => {
+    const target = event.target as Element;
+
+    const addBtn = target.closest<HTMLElement>("[data-repeater-add]");
+    if (addBtn) {
+      const prefix = addBtn.dataset.repeaterAdd!;
+      const list = document.querySelector<HTMLElement>(`[data-repeater-list="${prefix}"]`);
+      const template = document.querySelector<HTMLTemplateElement>(`template[data-repeater-template="${prefix}"]`);
+      if (!list || !template) return;
+      list.appendChild(template.content.cloneNode(true));
+      renumber(list, prefix);
+      return;
+    }
+
+    const removeBtn = target.closest("[data-repeater-remove]");
+    if (removeBtn) {
+      const item = removeBtn.closest<HTMLElement>("[data-repeater-item]");
+      const list = item?.parentElement;
+      const prefix = list?.dataset.repeaterList;
+      const label = prefix === "activity" ? "activity" : "highlight";
+      if (!window.confirm(`Remove this ${label}? This can't be undone once you save.`)) {
+        return;
+      }
+      item?.remove();
+      if (prefix) renumber(list!, prefix);
+      return;
+    }
+
+    const upBtn = target.closest("[data-repeater-up]");
+    if (upBtn) {
+      const item = upBtn.closest<HTMLElement>("[data-repeater-item]");
+      const prev = item?.previousElementSibling;
+      const list = item?.parentElement;
+      if (item && prev && list) {
+        list.insertBefore(item, prev);
+        if (list.dataset.repeaterList) renumber(list, list.dataset.repeaterList);
+      }
+      return;
+    }
+
+    const downBtn = target.closest("[data-repeater-down]");
+    if (downBtn) {
+      const item = downBtn.closest<HTMLElement>("[data-repeater-item]");
+      const next = item?.nextElementSibling;
+      const list = item?.parentElement;
+      if (item && next && list) {
+        list.insertBefore(next, item);
+        if (list.dataset.repeaterList) renumber(list, list.dataset.repeaterList);
+      }
+    }
+  });
+
+  // SEO fields: a live character count against the recommended limit.
+  document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-char-counter]").forEach((field) => {
+    const counter = document.querySelector<HTMLElement>(`[data-char-count-for="${field.id}"]`);
+    if (!counter) return;
+    const max = counter.textContent?.trim().split("/")[1]?.trim() ?? "";
+    const update = () => {
+      counter.textContent = `${field.value.length} / ${max}`;
+    };
+    update();
+    field.addEventListener("input", update);
+  });
+</script>

@@ -1,0 +1,55 @@
+---
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import PageHeader from "../../../components/admin/PageHeader.astro";
+import AdminCard from "../../../components/admin/AdminCard.astro";
+import Notice from "../../../components/admin/Notice.astro";
+import Button from "../../../components/ui/Button.astro";
+import { repo } from "../../../lib/repo";
+import { setFlash } from "../../../lib/admin/flash";
+import { cleanupReplacedImage } from "../../../lib/admin/image-cleanup";
+
+const isProd = import.meta.env.PROD;
+const allToys = await repo.listToys();
+const sampleToys = allToys.filter((t) => t.is_sample);
+
+if (Astro.request.method === "POST") {
+  if (!Astro.locals.session) {
+    return Astro.redirect("/admin/login");
+  }
+
+  for (const toy of sampleToys) {
+    await repo.deleteToy(toy.id);
+  }
+  const remaining = await repo.listToys();
+  for (const toy of sampleToys) {
+    await cleanupReplacedImage(toy.image_url, null, async () => remaining.some((t) => t.image_url === toy.image_url));
+  }
+
+  setFlash(Astro.cookies, { type: "success", message: `Deleted ${sampleToys.length} sample toy(s).` }, isProd);
+  return Astro.redirect("/admin/toys");
+}
+---
+
+<AdminLayout title="Delete Sample Toys">
+  <PageHeader title="Delete Sample Toys" description="This can't be undone." />
+  <AdminCard class="max-w-lg">
+    {
+      sampleToys.length === 0 ? (
+        <p class="text-ink-muted">There are no sample toys left to delete.</p>
+      ) : (
+        <>
+          <Notice type="error">
+            Delete all {sampleToys.length} sample toy{sampleToys.length === 1 ? "" : "s"}? This can't be undone.
+          </Notice>
+          <ul class="mt-4 list-disc space-y-1 pl-5 text-ink">
+            {sampleToys.map((t) => <li>{t.name}</li>)}
+          </ul>
+          <form method="post" class="mt-6 flex items-center justify-end gap-3">
+            <a href="/admin/toys" class="font-semibold text-ink-muted hover:text-ink">Cancel</a>
+            <Button type="submit" variant="secondary">Delete all sample toys</Button>
+          </form>
+        </>
+      )
+    }
+  </AdminCard>
+</AdminLayout>

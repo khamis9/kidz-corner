@@ -1,0 +1,129 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import Container from "../../components/ui/Container.astro";
+import Badge from "../../components/ui/Badge.astro";
+import Button from "../../components/ui/Button.astro";
+import ResponsiveImage from "../../components/ui/ResponsiveImage.astro";
+import WhatsAppButton from "../../components/ui/WhatsAppButton.astro";
+import ToyCard from "../../components/ToyCard.astro";
+import Star from "../../components/ui/decorative/Star.astro";
+import Cloud from "../../components/ui/decorative/Cloud.astro";
+import { repo } from "../../lib/repo";
+import { buildWhatsAppLink, messages } from "../../lib/whatsapp";
+import { toyPriceLabel, visibleToys } from "../../lib/shop";
+import { buildProductSchema, buildBreadcrumbSchema } from "../../lib/seo/json-ld";
+
+const { slug } = Astro.params;
+
+const [allToys, categories, settings] = await Promise.all([
+  repo.listToys(),
+  repo.listToyCategories(),
+  repo.getSettings(),
+]);
+const toys = visibleToys(allToys, import.meta.env.PROD);
+const toy = toys.find((t) => t.slug === slug);
+
+if (!toy) {
+  Astro.response.status = 404;
+  return Astro.rewrite("/404?from=shop");
+}
+
+const category = categories.find((c) => c.id === toy.category_id);
+const relatedToys = toys
+  .filter((t) => t.category_id === toy.category_id && t.id !== toy.id)
+  .slice(0, 4);
+
+const message = toy.in_stock
+  ? messages.orderToy(toy.name, toy.price)
+  : messages.askQuestion(`Is "${toy.name}" available?`);
+const whatsappLabel = toy.in_stock ? "Order on WhatsApp" : "Ask Us on WhatsApp";
+const checkAvailabilityUrl = buildWhatsAppLink(settings.whatsapp_number, messages.checkAvailability(toy.name));
+
+const breadcrumbItems = [
+  { name: "Toy Shop", url: "/shop" },
+  ...(category ? [{ name: category.name, url: `/shop?category=${category.slug}` }] : []),
+  { name: toy.name, url: `/shop/${toy.slug}` },
+];
+const jsonLd = [buildProductSchema(toy), buildBreadcrumbSchema(breadcrumbItems)];
+---
+
+<BaseLayout title={toy.name} description={toy.description} image={toy.image_url ?? undefined} jsonLd={jsonLd}>
+  <Container class="relative overflow-hidden py-16 sm:py-20">
+    <Star color="yellow" class="absolute left-4 top-2 h-9 w-9 sm:left-12" />
+    <Cloud color="orange" class="absolute right-0 top-6 h-12 w-24 sm:right-8" />
+
+    <nav aria-label="Breadcrumb" class="text-center text-sm text-ink-muted">
+      <a href="/shop" class="-my-3 inline-flex min-h-[48px] items-center py-3 underline underline-offset-4 hover:text-primary-700">
+        Toy Shop
+      </a>
+      {
+        category && (
+          <>
+            {" / "}
+            <a href={`/shop?category=${category.slug}`} class="-my-3 inline-flex min-h-[48px] items-center py-3 underline underline-offset-4 hover:text-primary-700">
+              {category.name}
+            </a>
+          </>
+        )
+      }
+    </nav>
+
+    <div class="mx-auto mt-6 grid max-w-4xl gap-10 lg:grid-cols-2">
+      <ResponsiveImage
+        src={toy.image_url}
+        alt={toy.name}
+        width={600}
+        height={600}
+        placeholderColor="orange"
+        loading="eager"
+        class="rounded-md"
+      />
+
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          {toy.is_sample && <Badge variant="yellow">Sample</Badge>}
+          <Badge variant={toy.in_stock ? "teal" : "pink"}>{toy.in_stock ? "In stock" : "Out of stock"}</Badge>
+        </div>
+
+        <h1 class="mt-3 font-display text-4xl font-extrabold text-ink sm:text-5xl">{toy.name}</h1>
+        <p class="mt-2 font-display text-2xl font-bold text-primary-700">{toyPriceLabel(toy.price)}</p>
+        <p class="mt-1 text-ink-muted">Ages {toy.age_range}</p>
+
+        <p class="mt-6 text-lg leading-relaxed text-ink-muted">{toy.description}</p>
+
+        <div class="mt-8 flex flex-wrap gap-3">
+          <WhatsAppButton message={message} label={whatsappLabel} size="lg" />
+          <Button
+            href={checkAvailabilityUrl}
+            target="_blank"
+            variant="outline"
+            size="lg"
+            class="border-whatsapp-600! text-whatsapp-600! hover:bg-whatsapp-600/10!"
+          >
+            Check Availability
+          </Button>
+        </div>
+
+        <p class="mt-6 rounded-md bg-teal-50 p-4 text-sm text-ink-muted">
+          Our staff will confirm availability and delivery with you on WhatsApp. There is no payment
+          on this website.
+        </p>
+      </div>
+    </div>
+
+    {
+      relatedToys.length > 0 && (
+        <div class="mx-auto mt-16 max-w-5xl">
+          <h2 class="text-center font-display text-2xl font-bold text-ink sm:text-3xl">
+            You Might Also Like
+          </h2>
+          <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-4 sm:gap-6">
+            {relatedToys.map((related) => (
+              <ToyCard toy={related} />
+            ))}
+          </div>
+        </div>
+      )
+    }
+  </Container>
+</BaseLayout>

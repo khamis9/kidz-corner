@@ -1,0 +1,41 @@
+---
+import AdminLayout from "../../../../layouts/AdminLayout.astro";
+import PageHeader from "../../../../components/admin/PageHeader.astro";
+import AdminCard from "../../../../components/admin/AdminCard.astro";
+import Notice from "../../../../components/admin/Notice.astro";
+import Button from "../../../../components/ui/Button.astro";
+import { repo } from "../../../../lib/repo";
+import { setFlash } from "../../../../lib/admin/flash";
+import { formatNaira } from "../../../../lib/admin/price";
+
+const isProd = import.meta.env.PROD;
+const { id } = Astro.params;
+
+const row = id ? await repo.getPlayPricing(id) : null;
+if (!row) {
+  return Astro.redirect("/admin/pricing");
+}
+
+if (Astro.request.method === "POST") {
+  if (!Astro.locals.session) {
+    return Astro.redirect("/admin/login");
+  }
+
+  await repo.deletePlayPricing(row.id);
+  setFlash(Astro.cookies, { type: "success", message: `"${row.label}" was deleted.` }, isProd);
+  return Astro.redirect("/admin/pricing");
+}
+---
+
+<AdminLayout title="Delete Price Row">
+  <PageHeader title="Delete Price Row" description="This can't be undone." />
+  <AdminCard class="max-w-lg">
+    <p class="font-display text-lg font-bold text-ink">{row.label}</p>
+    <p class="mt-1 text-ink-muted">{row.group} &middot; {formatNaira(row.price)}</p>
+    <Notice type="error" class="mt-4">Are you sure you want to delete this price row? This can't be undone.</Notice>
+    <form method="post" class="mt-6 flex items-center justify-end gap-3">
+      <a href="/admin/pricing" class="font-semibold text-ink-muted hover:text-ink">Cancel</a>
+      <Button type="submit" variant="secondary">Delete row</Button>
+    </form>
+  </AdminCard>
+</AdminLayout>

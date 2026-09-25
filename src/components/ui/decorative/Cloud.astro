@@ -1,0 +1,45 @@
+---
+type Color = "blue" | "orange" | "pink" | "teal" | "purple" | "yellow" | "white";
+
+interface Props {
+  class?: string;
+  color?: Color;
+}
+
+const { class: className, color = "white" } = Astro.props;
+
+const fills: Record<Color, string> = {
+  blue: "#B9C7F7",
+  orange: "#FFC999",
+  pink: "#FFC2DC",
+  teal: "#9CEEE0",
+  purple: "#CDBBFB",
+  yellow: "#FFE58A",
+  white: "#FFFFFF",
+};
+
+// Staggers the drift so scattered decorative icons don't move in lockstep.
+const delays: Record<Color, string> = {
+  blue: "0.5s",
+  orange: "1.2s",
+  pink: "1.9s",
+  teal: "2.6s",
+  purple: "3.3s",
+  yellow: "4s",
+  white: "0s",
+};
+---
+
+<svg
+  aria-hidden="true"
+  focusable="false"
+  viewBox="0 0 100 56"
+  class:list={["decor-float", className]}
+  style={`animation-delay: ${delays[color]}`}
+  xmlns="http://www.w3.org/2000/svg"
+>
+  <path
+    d="M27 46a17 17 0 0 1-1-34 22 22 0 0 1 42-6 16 16 0 0 1 5 31.6A14 14 0 0 1 71 46H27Z"
+    fill={fills[color]}
+  ></path>
+</svg>
