@@ -68,7 +68,7 @@ const jsonLd = [buildProductSchema(toy), buildBreadcrumbSchema(breadcrumbItems)]
       }
     </nav>
 
-    <div class="mx-auto mt-6 grid max-w-4xl gap-10 lg:grid-cols-2">
+    <div class="mx-auto mt-6 grid max-w-4xl gap-10 lg:grid-cols-2 lg:items-start">
       <ResponsiveImage
         src={toy.image_url}
         alt={toy.name}
@@ -76,7 +76,7 @@ const jsonLd = [buildProductSchema(toy), buildBreadcrumbSchema(breadcrumbItems)]
         height={600}
         placeholderColor="orange"
         loading="eager"
-        class="rounded-md"
+        class="rounded-md lg:sticky lg:top-24"
       />
 
       <div>
