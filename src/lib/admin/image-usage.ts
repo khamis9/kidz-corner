@@ -22,6 +22,7 @@ export async function isImageStillInUse(url: string, exclude: ImageUsageExclusio
   ]);
 
   if (toys.some((toy) => toy.id !== exclude.toyId && toy.image_url === url)) return true;
+  if (toys.some((toy) => toy.id !== exclude.toyId && toy.toy_images.includes(url))) return true;
   if (events.some((event) => event.id !== exclude.eventId && event.image_url === url)) return true;
   if (gallery.some((image) => image.id !== exclude.galleryImageId && image.image_url === url)) return true;
 

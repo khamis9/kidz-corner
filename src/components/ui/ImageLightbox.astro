@@ -1,0 +1,176 @@
+---
+import ResponsiveImage from "./ResponsiveImage.astro";
+
+export interface LightboxImage {
+  url: string | null;
+  alt: string;
+  caption?: string | null;
+}
+
+interface Props {
+  /** Unique id for this dialog — trigger buttons elsewhere on the page point at it via data-lightbox-trigger={id}. */
+  id: string;
+  images: LightboxImage[];
+  placeholderColor?: "primary" | "orange" | "pink" | "teal" | "purple" | "yellow";
+  /** Hide the caption bar entirely when none of the images ever have captions (e.g. toy photos). */
+  showCaptions?: boolean;
+}
+
+const { id, images, placeholderColor = "pink", showCaptions = true } = Astro.props;
+---
+
+<dialog id={id} class="image-lightbox animate-dialog" aria-label="Photo viewer" data-lightbox-root>
+  <div class="flex items-center justify-between border-b border-cream-100 p-3">
+    <p class="text-sm font-semibold text-ink-muted" aria-live="polite" data-lightbox-position />
+    <button
+      type="button"
+      data-lightbox-close
+      class="flex h-12 w-12 items-center justify-center rounded-full text-ink hover:bg-cream-100"
+      aria-label="Close photo viewer"
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="m6 6 12 12M18 6 6 18" />
+      </svg>
+    </button>
+  </div>
+
+  <div class="relative flex flex-1 items-center justify-center overflow-auto p-4">
+    <button
+      type="button"
+      data-lightbox-prev
+      class="absolute left-2 flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-ink shadow-soft hover:bg-white"
+      aria-label="Previous photo"
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 6 9 12l6 6" />
+      </svg>
+    </button>
+
+    <div class="relative mx-auto aspect-square w-full max-w-[600px]">
+      {
+        images.map((img, index) => (
+          <div
+            data-lightbox-slide
+            data-slide-index={index}
+            data-caption={img.caption ?? ""}
+            aria-hidden={index !== 0}
+            class:list={["lightbox-slide absolute inset-0", index === 0 && "is-active"]}
+          >
+            <ResponsiveImage
+              src={img.url}
+              alt={img.alt}
+              width={1200}
+              height={1200}
+              placeholderColor={placeholderColor}
+              class="h-full w-full rounded-md object-cover"
+            />
+          </div>
+        ))
+      }
+    </div>
+
+    <button
+      type="button"
+      data-lightbox-next
+      class="absolute right-2 flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-ink shadow-soft hover:bg-white"
+      aria-label="Next photo"
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m9 6 6 6-6 6" />
+      </svg>
+    </button>
+  </div>
+
+  {showCaptions && <p class="border-t border-cream-100 p-4 text-center text-ink-muted" data-lightbox-caption />}
+</dialog>
+
+<script is:inline nonce={Astro.locals.cspNonce}>
+  // Generic: initializes every lightbox <dialog data-lightbox-root> on the
+  // page from its own DOM (id, own slides, own triggers matched by
+  // data-lightbox-trigger="<dialog id>") — no per-instance server-side
+  // interpolation needed, so this same script works for any number of
+  // ImageLightbox instances without modification.
+  document.querySelectorAll("[data-lightbox-root]").forEach((dialog) => {
+    const dialogId = dialog.id;
+    const triggers = Array.from(document.querySelectorAll(`[data-lightbox-trigger="${dialogId}"]`));
+    const slides = Array.from(dialog.querySelectorAll("[data-lightbox-slide]"));
+    const captionEl = dialog.querySelector("[data-lightbox-caption]");
+    const positionEl = dialog.querySelector("[data-lightbox-position]");
+    const prevBtn = dialog.querySelector("[data-lightbox-prev]");
+    const nextBtn = dialog.querySelector("[data-lightbox-next]");
+    const closeBtn = dialog.querySelector("[data-lightbox-close]");
+
+    if (slides.length === 0) return;
+
+    let current = 0;
+
+    const show = (index) => {
+      current = (index + slides.length) % slides.length;
+      slides.forEach((slide, i) => {
+        const isActive = i === current;
+        slide.classList.toggle("is-active", isActive);
+        slide.setAttribute("aria-hidden", String(!isActive));
+      });
+      if (captionEl) captionEl.textContent = slides[current].dataset.caption ?? "";
+      if (positionEl) positionEl.textContent = `${current + 1} / ${slides.length}`;
+    };
+
+    triggers.forEach((trigger) => {
+      trigger.addEventListener("click", () => {
+        show(Number(trigger.dataset.lightboxIndex));
+        dialog.showModal();
+      });
+    });
+
+    prevBtn?.addEventListener("click", () => show(current - 1));
+    nextBtn?.addEventListener("click", () => show(current + 1));
+    closeBtn?.addEventListener("click", () => dialog.close());
+
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft") show(current - 1);
+      if (event.key === "ArrowRight") show(current + 1);
+    });
+
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+
+    let touchStartX = 0;
+    dialog.addEventListener("touchstart", (event) => {
+      touchStartX = event.changedTouches[0].clientX;
+    });
+    dialog.addEventListener("touchend", (event) => {
+      const deltaX = event.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(deltaX) > 40) {
+        show(deltaX > 0 ? current - 1 : current + 1);
+      }
+    });
+  });
+</script>
+
+<style>
+  .image-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+  }
+
+  .image-lightbox::backdrop {
+    background-color: rgb(33 26 38 / 0.6);
+  }
+
+  .image-lightbox:not([open]) {
+    display: none;
+  }
+</style>

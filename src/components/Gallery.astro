@@ -2,6 +2,7 @@
 import ResponsiveImage from "./ui/ResponsiveImage.astro";
 import EmptyState from "./ui/EmptyState.astro";
 import WhatsAppButton from "./ui/WhatsAppButton.astro";
+import ImageLightbox from "./ui/ImageLightbox.astro";
 import { messages } from "../lib/whatsapp";
 import type { GalleryImage } from "../lib/schema";
 
@@ -86,8 +87,8 @@ const filtered = activeCategory ? images.filter((img) => img.category === active
             {filtered.map((img, index) => (
               <button
                 type="button"
-                data-gallery-trigger
-                data-index={index}
+                data-lightbox-trigger="gallery-lightbox"
+                data-lightbox-index={index}
                 class="mb-4 block w-full break-inside-avoid overflow-hidden rounded-md shadow-soft transition hover:opacity-90 focus-visible:outline-3 focus-visible:outline-primary-500 focus-visible:outline-offset-2"
                 aria-label={`View photo${img.caption ? `: ${img.caption}` : ` ${index + 1} of ${filtered.length}`}`}
               >
@@ -102,154 +103,13 @@ const filtered = activeCategory ? images.filter((img) => img.category === active
             ))}
           </div>
 
-          <dialog id="gallery-lightbox" class="gallery-lightbox animate-dialog" aria-label="Photo viewer">
-            <div class="flex items-center justify-between border-b border-cream-100 p-3">
-              <p id="gallery-lightbox-position" class="text-sm font-semibold text-ink-muted" aria-live="polite" />
-              <button
-                type="button"
-                data-gallery-close
-                class="flex h-12 w-12 items-center justify-center rounded-full text-ink hover:bg-cream-100"
-                aria-label="Close photo viewer"
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                  <path d="m6 6 12 12M18 6 6 18" />
-                </svg>
-              </button>
-            </div>
-
-            <div class="relative flex flex-1 items-center justify-center overflow-auto p-4">
-              <button
-                type="button"
-                data-gallery-prev
-                class="absolute left-2 flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-ink shadow-soft hover:bg-white"
-                aria-label="Previous photo"
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M15 6 9 12l6 6" />
-                </svg>
-              </button>
-
-              <div class="relative mx-auto aspect-square w-full max-w-[600px]">
-                {filtered.map((img, index) => (
-                  <div
-                    data-gallery-slide
-                    data-slide-index={index}
-                    data-caption={img.caption ?? ""}
-                    aria-hidden={index !== 0}
-                    class:list={["lightbox-slide absolute inset-0", index === 0 && "is-active"]}
-                  >
-                    <ResponsiveImage
-                      src={img.image_url}
-                      alt={img.caption ?? "Kidz Corner photo"}
-                      width={1200}
-                      height={1200}
-                      placeholderColor="pink"
-                      class="h-full w-full rounded-md object-cover"
-                    />
-                  </div>
-                ))}
-              </div>
-
-              <button
-                type="button"
-                data-gallery-next
-                class="absolute right-2 flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-ink shadow-soft hover:bg-white"
-                aria-label="Next photo"
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="m9 6 6 6-6 6" />
-                </svg>
-              </button>
-            </div>
-
-            <p id="gallery-lightbox-caption" class="border-t border-cream-100 p-4 text-center text-ink-muted" />
-          </dialog>
+          <ImageLightbox
+            id="gallery-lightbox"
+            images={filtered.map((img) => ({ url: img.image_url, alt: img.caption ?? "Kidz Corner photo", caption: img.caption }))}
+            placeholderColor="pink"
+          />
         </>
       )}
     </div>
   )
 }
-
-<script is:inline nonce={Astro.locals.cspNonce}>
-  const dialog = document.getElementById("gallery-lightbox");
-  const triggers = Array.from(document.querySelectorAll("[data-gallery-trigger]"));
-  const slides = Array.from(document.querySelectorAll("[data-gallery-slide]"));
-  const captionEl = document.getElementById("gallery-lightbox-caption");
-  const positionEl = document.getElementById("gallery-lightbox-position");
-  const prevBtn = document.querySelector("[data-gallery-prev]");
-  const nextBtn = document.querySelector("[data-gallery-next]");
-  const closeBtn = document.querySelector("[data-gallery-close]");
-
-  if (dialog && slides.length > 0) {
-    let current = 0;
-
-    const show = (index) => {
-      current = (index + slides.length) % slides.length;
-      slides.forEach((slide, i) => {
-        const isActive = i === current;
-        slide.classList.toggle("is-active", isActive);
-        slide.setAttribute("aria-hidden", String(!isActive));
-      });
-      if (captionEl) captionEl.textContent = slides[current].dataset.caption ?? "";
-      if (positionEl) positionEl.textContent = `${current + 1} / ${slides.length}`;
-    };
-
-    triggers.forEach((trigger) => {
-      trigger.addEventListener("click", () => {
-        show(Number(trigger.dataset.index));
-        dialog.showModal();
-      });
-    });
-
-    prevBtn?.addEventListener("click", () => show(current - 1));
-    nextBtn?.addEventListener("click", () => show(current + 1));
-    closeBtn?.addEventListener("click", () => dialog.close());
-
-    dialog.addEventListener("keydown", (event) => {
-      if (event.key === "ArrowLeft") show(current - 1);
-      if (event.key === "ArrowRight") show(current + 1);
-    });
-
-    dialog.addEventListener("click", (event) => {
-      if (event.target === dialog) dialog.close();
-    });
-
-    let touchStartX = 0;
-    dialog.addEventListener("touchstart", (event) => {
-      touchStartX = event.changedTouches[0].clientX;
-    });
-    dialog.addEventListener("touchend", (event) => {
-      const deltaX = event.changedTouches[0].clientX - touchStartX;
-      if (Math.abs(deltaX) > 40) {
-        show(deltaX > 0 ? current - 1 : current + 1);
-      }
-    });
-  }
-</script>
-
-<style>
-  .gallery-lightbox {
-    position: fixed;
-    inset: 0;
-    z-index: 100;
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    height: 100%;
-    max-width: none;
-    max-height: none;
-    margin: 0;
-    padding: 0;
-    border: none;
-    background-color: var(--color-cream);
-    color: var(--color-ink);
-  }
-
-  .gallery-lightbox::backdrop {
-    background-color: rgb(33 26 38 / 0.6);
-  }
-
-  .gallery-lightbox:not([open]) {
-    display: none;
-  }
-</style>

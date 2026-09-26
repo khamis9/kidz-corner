@@ -90,6 +90,7 @@ describe("toys", () => {
       slug: "test-toy",
       category_id: categories[0].id,
       image_url: null,
+      toy_images: [],
       price: 4000,
       age_range: "3-6",
       description: "A toy created in a test.",

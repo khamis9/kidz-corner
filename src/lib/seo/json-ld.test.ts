@@ -117,6 +117,7 @@ const baseToy: Toy = {
   slug: "lego-duplo-farm",
   category_id: "cat-1",
   image_url: "/uploads/toys/abc.webp",
+  toy_images: [],
   price: 5000,
   age_range: "3-6",
   description: "A fun farm set.",

@@ -104,6 +104,14 @@ export const ToySchema = z.object({
   slug: z.string().min(1),
   category_id: z.string(),
   image_url: imagePathSchema.nullable(),
+  /**
+   * Extra photos beyond the primary `image_url` (which stays the shop
+   * grid/card image, unchanged) — shown only on the product detail page's
+   * thumbnail strip and lightbox. Order is array order, no separate
+   * sort_order per item needed (same convention as PartyPackage's
+   * inclusions/themes/etc. below). Does not include image_url itself.
+   */
+  toy_images: z.array(imagePathSchema),
   price: z.number().int().nonnegative(),
   age_range: z.string().min(1),
   description: z.string().min(1),

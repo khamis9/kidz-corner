@@ -51,6 +51,45 @@ const helpClass = "mt-1 text-sm text-ink-muted";
   <ImageUpload name="image_url" value={toy?.image_url ?? null} folder="toys" label="Photo" />
 
   <div>
+    <label class={labelClass}>Additional photos</label>
+    <p class={helpClass}>
+      Optional — extra angles or details shown in a gallery on the product page. The photo above stays the
+      main shop photo.
+    </p>
+    <div data-repeater-list="toy_image" class="mt-2 space-y-3">
+      {
+        (toy?.toy_images ?? []).map((url) => (
+          <div data-repeater-item class="flex items-start gap-2 rounded-lg border border-cream-100 p-3">
+            <div class="flex-1">
+              <ImageUpload name="toy_images" value={url} folder="toys" label="Photo" />
+            </div>
+            <div class="flex flex-col gap-2">
+              <button type="button" data-repeater-up class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-cream-600 text-ink hover:bg-cream-100" aria-label="Move photo up">↑</button>
+              <button type="button" data-repeater-down class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-cream-600 text-ink hover:bg-cream-100" aria-label="Move photo down">↓</button>
+              <button type="button" data-repeater-remove class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-pink-600 text-pink-700 hover:bg-pink-50" aria-label="Remove photo">✕</button>
+            </div>
+          </div>
+        ))
+      }
+    </div>
+    <template data-repeater-template="toy_image">
+      <div data-repeater-item class="flex items-start gap-2 rounded-lg border border-cream-100 p-3">
+        <div class="flex-1">
+          <ImageUpload name="toy_images" value={null} folder="toys" label="Photo" />
+        </div>
+        <div class="flex flex-col gap-2">
+          <button type="button" data-repeater-up class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-cream-600 text-ink hover:bg-cream-100" aria-label="Move photo up">↑</button>
+          <button type="button" data-repeater-down class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-cream-600 text-ink hover:bg-cream-100" aria-label="Move photo down">↓</button>
+          <button type="button" data-repeater-remove class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-pink-600 text-pink-700 hover:bg-pink-50" aria-label="Remove photo">✕</button>
+        </div>
+      </div>
+    </template>
+    <button type="button" data-repeater-add="toy_image" class="mt-3 min-h-[44px] rounded-pill border-2 border-primary-600 px-4 text-sm font-semibold text-primary-700 hover:bg-primary-50">
+      + Add another photo
+    </button>
+  </div>
+
+  <div>
     <label class={labelClass} for="price">Price</label>
     <p class={helpClass}>Leave as 0 to show "Ask for price" instead of an amount.</p>
     <div class="relative max-w-[12rem]">
@@ -113,5 +152,56 @@ const helpClass = "mt-1 text-sm text-ink-muted";
     const generated = slugify(nameInput.value);
     slugInput.value = generated;
     if (slugPreview) slugPreview.textContent = generated;
+  });
+
+  // Additional-photos repeater (add/remove/reorder), same pattern as the
+  // About highlights and Party Package inclusions repeaters. Every slot's
+  // ImageUpload shares the name "toy_images", so reordering/removing DOM
+  // nodes is all that's needed for the server to read them back in the
+  // right order via formData.getAll("toy_images") — no field renumbering.
+  document.addEventListener("click", (event) => {
+    const target = event.target as Element;
+
+    const addBtn = target.closest<HTMLElement>("[data-repeater-add]");
+    if (addBtn) {
+      const prefix = addBtn.dataset.repeaterAdd!;
+      const list = document.querySelector<HTMLElement>(`[data-repeater-list="${prefix}"]`);
+      const template = document.querySelector<HTMLTemplateElement>(`template[data-repeater-template="${prefix}"]`);
+      if (!list || !template) return;
+      const clone = template.content.cloneNode(true) as DocumentFragment;
+      // The template's ImageUpload markup was rendered once, server-side —
+      // every clone would otherwise share the exact same input id/label
+      // "for", which is invalid HTML once more than one slot exists.
+      const fileInput = clone.querySelector<HTMLInputElement>('input[type="file"]');
+      const label = clone.querySelector<HTMLLabelElement>("label[for]");
+      if (fileInput && label) {
+        const freshId = `img-toy-images-${Math.random().toString(36).slice(2, 8)}-file`;
+        fileInput.id = freshId;
+        label.setAttribute("for", freshId);
+      }
+      list.appendChild(clone);
+      return;
+    }
+
+    const removeBtn = target.closest("[data-repeater-remove]");
+    if (removeBtn) {
+      removeBtn.closest<HTMLElement>("[data-repeater-item]")?.remove();
+      return;
+    }
+
+    const upBtn = target.closest("[data-repeater-up]");
+    if (upBtn) {
+      const item = upBtn.closest<HTMLElement>("[data-repeater-item]");
+      const prev = item?.previousElementSibling;
+      if (item && prev) item.parentElement?.insertBefore(item, prev);
+      return;
+    }
+
+    const downBtn = target.closest("[data-repeater-down]");
+    if (downBtn) {
+      const item = downBtn.closest<HTMLElement>("[data-repeater-item]");
+      const next = item?.nextElementSibling;
+      if (item && next) item.parentElement?.insertBefore(next, item);
+    }
   });
 </script>

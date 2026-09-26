@@ -8,6 +8,7 @@ import ResponsiveImage from "../../../../components/ui/ResponsiveImage.astro";
 import { repo } from "../../../../lib/repo";
 import { setFlash } from "../../../../lib/admin/flash";
 import { cleanupReplacedImage } from "../../../../lib/admin/image-cleanup";
+import { isImageStillInUse } from "../../../../lib/admin/image-usage";
 
 const isProd = import.meta.env.PROD;
 const { id } = Astro.params;
@@ -24,10 +25,10 @@ if (Astro.request.method === "POST") {
   }
 
   await repo.deleteToy(toy.id);
-  await cleanupReplacedImage(toy.image_url, null, async () => {
-    const others = await repo.listToys();
-    return others.some((t) => t.image_url === toy.image_url);
-  });
+  await cleanupReplacedImage(toy.image_url, null, () => isImageStillInUse(toy.image_url ?? ""));
+  for (const url of toy.toy_images) {
+    await cleanupReplacedImage(url, null, () => isImageStillInUse(url));
+  }
 
   setFlash(Astro.cookies, { type: "success", message: `"${toy.name}" was deleted.` }, isProd);
   return Astro.redirect(`/admin/toys${returnQuery}`);

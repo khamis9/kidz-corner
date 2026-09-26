@@ -42,12 +42,21 @@ export function parseToyForm(form: FormData, otherSlugs: Iterable<string>): ToyF
   const slug = uniqueSlug(slugify(requestedSlug) || slugify(name), otherSlugs);
 
   const imageValue = String(form.get("image_url") ?? "").trim();
+  // Every "Additional photos" slot shares the same field name (see
+  // ToyForm.astro), so getAll() collects them in DOM order — which is
+  // also the order the repeater's up/down buttons leave them in. Blank
+  // slots (a photo added but never uploaded before saving) are dropped.
+  const toyImages = form
+    .getAll("toy_images")
+    .map((value) => String(value).trim())
+    .filter(Boolean);
 
   const parsed = ToySchema.omit({ id: true, is_sample: true, sort_order: true }).safeParse({
     name,
     slug,
     category_id: categoryId,
     image_url: imageValue || null,
+    toy_images: toyImages,
     price,
     age_range: ageRange,
     description,

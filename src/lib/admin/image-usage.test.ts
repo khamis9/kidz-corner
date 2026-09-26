@@ -33,8 +33,30 @@ describe("isImageStillInUse", () => {
   });
 
   it("is true when a toy references it", async () => {
-    mocked.listToys.mockResolvedValue([{ id: "t1", image_url: "/uploads/events/a.webp" }] as any);
+    mocked.listToys.mockResolvedValue([{ id: "t1", image_url: "/uploads/events/a.webp", toy_images: [] }] as any);
     expect(await isImageStillInUse("/uploads/events/a.webp")).toBe(true);
+  });
+
+  it("is true when a toy's additional photos (toy_images) reference it", async () => {
+    mocked.listToys.mockResolvedValue([
+      { id: "t1", image_url: null, toy_images: ["/uploads/toys/a.webp"] },
+    ] as any);
+    expect(await isImageStillInUse("/uploads/toys/a.webp")).toBe(true);
+  });
+
+  it("excludes the toy being edited/deleted from its own toy_images usage check", async () => {
+    mocked.listToys.mockResolvedValue([
+      { id: "t1", image_url: null, toy_images: ["/uploads/toys/a.webp"] },
+    ] as any);
+    expect(await isImageStillInUse("/uploads/toys/a.webp", { toyId: "t1" })).toBe(false);
+  });
+
+  it("still finds a DUPLICATE toy's toy_images using the same image when the original is excluded", async () => {
+    mocked.listToys.mockResolvedValue([
+      { id: "t1", image_url: null, toy_images: ["/uploads/toys/a.webp"] },
+      { id: "t2-copy", image_url: null, toy_images: ["/uploads/toys/a.webp"] },
+    ] as any);
+    expect(await isImageStillInUse("/uploads/toys/a.webp", { toyId: "t1" })).toBe(true);
   });
 
   it("is true when another event references it", async () => {

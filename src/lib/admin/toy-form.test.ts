@@ -39,3 +39,30 @@ describe("parseToyForm — checkbox reading", () => {
     expect(result.data?.featured).toBe(false);
   });
 });
+
+describe("parseToyForm — toy_images (additional photos)", () => {
+  it("defaults to an empty array when no additional photos were added", () => {
+    const result = parseToyForm(makeForm(true, true), []);
+    expect(result.ok).toBe(true);
+    expect(result.data?.toy_images).toEqual([]);
+  });
+
+  it("collects multiple toy_images fields in submission order (matches the repeater's DOM order)", () => {
+    const form = makeForm(true, true);
+    form.append("toy_images", "/uploads/toys/a.webp");
+    form.append("toy_images", "/uploads/toys/b.webp");
+    const result = parseToyForm(form, []);
+    expect(result.ok).toBe(true);
+    expect(result.data?.toy_images).toEqual(["/uploads/toys/a.webp", "/uploads/toys/b.webp"]);
+  });
+
+  it("drops blank slots (a photo added but never uploaded before saving)", () => {
+    const form = makeForm(true, true);
+    form.append("toy_images", "/uploads/toys/a.webp");
+    form.append("toy_images", ""); // an empty "Add another photo" slot
+    form.append("toy_images", "/uploads/toys/b.webp");
+    const result = parseToyForm(form, []);
+    expect(result.ok).toBe(true);
+    expect(result.data?.toy_images).toEqual(["/uploads/toys/a.webp", "/uploads/toys/b.webp"]);
+  });
+});

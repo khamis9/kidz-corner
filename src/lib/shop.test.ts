@@ -14,6 +14,7 @@ function makeToy(overrides: Partial<Toy>): Toy {
     slug: "toy",
     category_id: "cat-lego",
     image_url: null,
+    toy_images: [],
     price: 5000,
     age_range: "3-6",
     description: "A fun toy.",

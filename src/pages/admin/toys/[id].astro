@@ -6,6 +6,7 @@ import ToyForm from "../../../components/admin/ToyForm.astro";
 import { repo } from "../../../lib/repo";
 import { setFlash } from "../../../lib/admin/flash";
 import { cleanupReplacedImage } from "../../../lib/admin/image-cleanup";
+import { isImageStillInUse } from "../../../lib/admin/image-usage";
 import { parseToyForm } from "../../../lib/admin/toy-form";
 
 const isProd = import.meta.env.PROD;
@@ -31,16 +32,24 @@ if (Astro.request.method === "POST") {
     return Astro.redirect(`/admin/toys/${toy.id}`);
   }
 
+  const data = result.data;
+
   // A sample toy stops being a "sample" the moment its name changes —
   // it's now a real entry the owner has actually written themselves.
-  const isSample = toy.is_sample && result.data.name === toy.name;
+  const isSample = toy.is_sample && data.name === toy.name;
 
   const oldImage = toy.image_url;
-  await repo.updateToy(toy.id, { ...result.data, is_sample: isSample });
-  await cleanupReplacedImage(oldImage, result.data.image_url, async () => {
-    const others = await repo.listToys();
-    return others.some((t) => t.id !== toy.id && t.image_url === oldImage);
-  });
+  const oldToyImages = toy.toy_images;
+  await repo.updateToy(toy.id, { ...data, is_sample: isSample });
+
+  // Checked (not excluding this toy) after the write above, so a photo
+  // that simply moved — e.g. from the primary slot into "Additional
+  // photos", or vice versa — is correctly seen as still in use.
+  await cleanupReplacedImage(oldImage, data.image_url, () => isImageStillInUse(oldImage ?? ""));
+  const removedToyImages = oldToyImages.filter((url) => url !== data.image_url && !data.toy_images.includes(url));
+  for (const url of removedToyImages) {
+    await cleanupReplacedImage(url, null, () => isImageStillInUse(url));
+  }
 
   setFlash(Astro.cookies, { type: "success", message: "Saved!" }, isProd);
   return Astro.redirect("/admin/toys");
